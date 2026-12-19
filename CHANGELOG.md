@@ -1,0 +1,38 @@
+# Changelog
+
+All notable changes to Shelf Life. Versions are shown in the app under Backup.
+
+## 1.6.0 - 2026-12-19
+- Test suite in `tests/run-tests.js` (17 tests, no dependencies), run by
+  GitHub Actions on every push and pull request.
+- App version shown in the Backup tab; this changelog.
+
+## 1.5.0 - 2026-12-19
+- Share backup and Copy backup buttons for sending inventory to Muse after a
+  count; exports are dated JSON files.
+
+## 1.4.0 - 2026-12-19
+- Merge import can keep current quantities and prices while only filling in
+  category, subcategory, location, use, and notes.
+
+## 1.3.0 - 2026-12-19
+- Group the list by category or location with collapsible headers showing
+  item, unit, and value totals.
+- Sort by name, quantity, value, price, age, or expiry; choices remembered.
+- Optional subcategories, shown as subheaders, searchable, broken out in Stats.
+
+## 1.2.0 - 2026-12-19
+- Cleaner item rows: one quiet detail line, badges only when they matter,
+  tap an item to edit it.
+- Merge option for JSON import that keeps hand-added items.
+
+## 1.1.0 - 2026-12-19
+- Custom categories plus a built-in Medicine category.
+- Full item editing: category, subcategory-ready fields, location, quantity,
+  pack size and pack price with price-each divided automatically, expiry,
+  low-stock warning, date added, UPC, notes, archive, delete.
+- Open Prices suggested-price lookup and UPC memory for price and category.
+
+## 1.0.0 - 2026-12-19
+- First release: local-first inventory PWA with camera UPC scanning,
+  multi-pack per-unit counting, stats, and JSON/CSV backup.

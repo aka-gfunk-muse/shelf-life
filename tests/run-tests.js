@@ -1,0 +1,151 @@
+// Shelf Life test suite. No dependencies: run with `node tests/run-tests.js`.
+// It loads the app script from index.html into a minimal DOM stub and
+// exercises the real add / edit / group / sort / import / share code paths.
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+const assert = require("assert");
+
+const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+const script = html.match(/<script>([\s\S]*)<\/script>/)[1];
+const ids = [...new Set([...html.matchAll(/id="([^"]+)"/g)].map(m => m[1]))];
+
+// Static checks: every element the script touches exists, seed is sanitized.
+const used = [...new Set([...script.matchAll(/\$\("([^"]+)"\)/g)].map(m => m[1]))];
+assert.deepStrictEqual(used.filter(u => !ids.includes(u)), [], "missing element ids");
+assert.ok(html.includes("Example: Pasta"), "example seed present");
+assert.ok(!html.includes("Great Value"), "no real inventory in public seed");
+new vm.Script(script); // syntax check
+
+const stub = `
+class El{constructor(id){this.id=id||"";this.value="";this.style={};this.children=[];this.dataset={};this.className="";this.textContent="";this.checked=false;this.files=[]}
+ set innerHTML(v){this._html=v;if(v==="")this.children=[]} get innerHTML(){return this._html||""}
+ appendChild(c){this.children.push(c);return c} addEventListener(){}
+ dispatchEvent(){if(this.oninput)this.oninput();return true}
+ focus(){} select(){} click(){if(this.onclick)this.onclick()} remove(){}}
+const els={};${JSON.stringify(ids)}.forEach(id=>els[id]=new El(id));
+els.search.value="";els.catFilter.value="";els.groupBy.value="cat";els.sortBy.value="name";
+const tabBtns=["inv","stats","add","data"].map(t=>{const e=new El();e.dataset.tab=t;return e});
+globalThis.document={getElementById:id=>els[id],createElement:()=>new El(),body:new El(),
+ querySelectorAll:s=>s==="[data-tab]"?tabBtns:s==="[data-group]"?els.list.children.filter(c=>c.dataset.group):[]};
+const lsData={};globalThis.localStorage={getItem:k=>lsData[k]??null,
+ setItem:(k,v)=>lsData[k]=v,removeItem:k=>delete lsData[k]};
+let alerts=[],shared=null,copied=null;
+globalThis.alert=m=>alerts.push(m);globalThis.confirm=()=>true;
+Object.defineProperty(globalThis,"navigator",{configurable:true,value:{
+ canShare:o=>!!o.files,share:async o=>{shared=o},
+ clipboard:{writeText:async t=>{copied=t}}}});
+globalThis.Event=class{};globalThis.URL={createObjectURL:()=>"blob:x"};
+globalThis.Blob=class{};globalThis.fetch=async()=>{throw new Error("offline")};
+`;
+
+const tests = `
+const assert=globalThis.__assert;
+(async()=>{
+ let passed=0;const ok=(name,fn)=>{fn();passed++;console.log("ok -",name)};
+
+ ok("starter inventory loads",()=>assert.strictEqual(items.length,3));
+ ok("Medicine is a built-in category",()=>assert.ok(allCats().includes("Medicine")));
+
+ // Add with a brand-new category
+ els.upc.value="123456";els.newName.value="Ibuprofen 200mg";
+ els.newCat.value="__new";els.newCatName.value="First aid";
+ els.newLoc.value="Medicine cabinet";els.newUse.value="Pain relief";
+ els.newQty.value="1";els.newPackSize.value="1";
+ els.newPackPrice.value="4.98";els.newPriceEach.value="4.98";
+ els.addBtn.onclick();
+ ok("custom category is created and saved",()=>{
+  assert.strictEqual(items[0].cat,"First aid");
+  assert.ok(JSON.parse(lsData["shelf-life-cats-v1"]).includes("First aid"))});
+
+ // Pack pricing sync
+ els.newPackSize.value="24";els.newPackPrice.value="12.57";els.newPackPrice.oninput();
+ ok("pack price divides per unit",()=>assert.strictEqual(els.newPriceEach.value,0.5238));
+ els.newPackSize.value="12";els.newPackSize.oninput();
+ ok("changing pack size keeps price each steady",()=>assert.strictEqual(els.newPackPrice.value,6.29));
+
+ // UPC memory prefill + duplicate merge
+ await lookupUPC("123456");
+ ok("known UPC prefills name, category, price",()=>{
+  assert.strictEqual(els.newName.value,"Ibuprofen 200mg");
+  assert.strictEqual(els.newCat.value,"First aid");
+  assert.strictEqual(String(els.newPackPrice.value),"4.98")});
+ const before=items.length;els.newQty.value="2";els.addBtn.onclick();
+ ok("duplicate UPC merges instead of duplicating",()=>{
+  assert.strictEqual(items.length,before);
+  assert.strictEqual(items.find(x=>x.upc==="123456").qty,3)});
+
+ // Grouping, subcategories, sorting, collapsing, search
+ items=[
+  {name:"Pepsi Zero",cat:"Drinks",subcat:"Soda",qty:24,price:.52,packSize:24,added:"2026-12-18",archived:false},
+  {name:"Diet Coke",cat:"Drinks",subcat:"Soda",qty:6,price:.62,packSize:24,added:"2026-12-10",archived:false},
+  {name:"Milo Tea",cat:"Drinks",subcat:"Tea",qty:2,price:4.24,added:"2026-12-18",archived:false},
+  {name:"Ibuprofen",cat:"Medicine",subcat:"Pain relief",location:"Medicine cabinet",qty:1,price:4.98,added:"2026-12-19",archived:false,upc:"123"},
+  {name:"Pasta",cat:"Pantry",qty:2,price:1.25,added:"2026-12-18",archived:false}];
+ prefs={collapsed:[]};els.groupBy.value="cat";els.sortBy.value="name";render();
+ const labels=()=>els.list.children.map(c=>c.className==="groupHead"?("HEAD:"+c.dataset.group):
+  c.className==="subHead"?("SUB:"+c.textContent):
+  (c.innerHTML.match(/itemName">([^<]+)/)||[])[1]);
+ ok("grouped by category with subcategory subheaders",()=>assert.deepStrictEqual(labels(),
+  ["HEAD:Drinks","SUB:Soda","Diet Coke","Pepsi Zero","SUB:Tea","Milo Tea",
+   "HEAD:Pantry","Pasta","HEAD:Medicine","SUB:Pain relief","Ibuprofen"]));
+ prefs.sortBy="qtyAsc";render();
+ ok("sort by quantity within groups",()=>
+  assert.ok(labels().indexOf("Diet Coke")<labels().indexOf("Pepsi Zero")));
+ els.list.children.find(c=>c.dataset.group==="Drinks").onclick();
+ ok("group header collapses its section",()=>{
+  assert.ok(!els.list.children.some(c=>c.innerHTML.includes("Pepsi Zero")));
+  assert.ok(prefs.collapsed.includes("cat:Drinks"))});
+ prefs.collapsed=[];els.search.value="soda";render();
+ ok("search matches subcategory",()=>{
+  assert.ok(els.list.children.some(c=>c.innerHTML.includes("Pepsi Zero")));
+  assert.ok(!els.list.children.some(c=>c.innerHTML.includes("Milo Tea")))});
+ els.search.value="";
+
+ // Edit subcategory; quantity zero archives
+ const ibu=items.findIndex(x=>x.upc==="123");openEdit(ibu);
+ assert.strictEqual(els.editSubcat.value,"Pain relief");
+ els.editSubcat.value="First aid";els.editSave.onclick();
+ ok("subcategory is editable",()=>assert.strictEqual(items[ibu].subcat,"First aid"));
+ openEdit(ibu);els.editQty.value="0";els.editSave.onclick();
+ ok("zero quantity archives",()=>assert.strictEqual(items[ibu].archived,true));
+
+ // Merge import keeps hand-added items and drops examples
+ items=[{name:"Example: Pasta 16oz",cat:"Pantry",qty:2,price:1.25,added:"2026-01-01",archived:false},
+  {name:"Ibuprofen",cat:"Medicine",qty:1,price:4.98,added:"2026-12-19",archived:false,upc:"123"}];
+ els.importMerge.checked=true;els.importKeep.checked=false;
+ els.importFile.files=[{text:async()=>JSON.stringify(
+  [{name:"Real Pasta",cat:"Pantry",qty:2,price:1.25,added:"2026-12-18",archived:false,upc:""}])}];
+ await els.importFile.onchange({target:els.importFile});
+ await new Promise(r=>setTimeout(r,10));
+ ok("merge import keeps hand-added, drops examples",()=>{
+  assert.ok(items.some(x=>x.upc==="123"));
+  assert.ok(!items.some(x=>x.name.startsWith("Example:")))});
+
+ // Keep-quantities merge only fills in tags
+ items=[{name:"Pepsi Zero",cat:"Drinks",qty:17,price:.55,added:"2026-12-18",archived:false,upc:""}];
+ els.importKeep.checked=true;
+ els.importFile.files=[{text:async()=>JSON.stringify(
+  [{name:"Pepsi Zero",cat:"Drinks",subcat:"Soda",qty:24,price:.52,added:"2026-12-18",archived:false,upc:""}])}];
+ await els.importFile.onchange({target:els.importFile});
+ await new Promise(r=>setTimeout(r,10));
+ ok("keep-quantities merge fills tags only",()=>{
+  assert.strictEqual(items[0].subcat,"Soda");
+  assert.strictEqual(items[0].qty,17);
+  assert.strictEqual(items[0].price,.55)});
+
+ // Share and copy backup
+ await els.shareJson.onclick();
+ ok("share backup produces a dated JSON file",()=>{
+  assert.ok(shared&&shared.files[0].name.startsWith("shelf-life-"));
+  assert.ok(shared.files[0].name.endsWith(".json"))});
+ await els.copyJson.onclick();
+ ok("copy backup copies parseable JSON",()=>
+  assert.strictEqual(JSON.parse(copied).length,items.length));
+
+ console.log("\\n"+passed+" tests passed");
+})().catch(e=>{console.error(e);process.exit(1)});
+`;
+
+globalThis.__assert = assert;
+vm.runInThisContext(stub + script + tests, { filename: "shelf-life-tests.js" });

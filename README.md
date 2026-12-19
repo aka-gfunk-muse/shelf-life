@@ -23,3 +23,17 @@ Camera scanning needs a secure context (https or localhost) and camera permissio
 ## Notes
 Local storage is per-browser and can be cleared by the browser, so export a JSON
 backup from the Backup tab now and then.
+
+## Development
+
+![Tests](https://github.com/aka-gfunk-muse/shelf-life/actions/workflows/test.yml/badge.svg)
+
+One HTML file, no build step, no dependencies. Run the test suite with:
+
+```sh
+node tests/run-tests.js
+```
+
+GitHub Actions runs the same suite on every push and pull request.
+See [CHANGELOG.md](CHANGELOG.md) for version history; the running version is
+shown in the app under Backup.

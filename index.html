@@ -106,6 +106,7 @@ nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 <input id="importKeep" type="checkbox" style="width:auto"> When merging, keep my current quantities and prices</label>
 <p class="meta">To send your inventory to Muse after a count, tap Share backup and pick where it goes, or Copy backup and paste it into the chat. Export JSON downloads the same file. Merging keeps items you already added, updates any that match by UPC or name and date, and drops the untouched example items. Keeping quantities and prices means a merge only fills in category, subcategory, location, use, and notes on matched items, which makes it safe for applying tags after a count. Everything lives in this browser's local storage. Export a backup now and then; clearing browser data wipes it.</p>
 <div class="row"><button id="resetBtn" class="warn">Reset to starter inventory</button></div>
+<p class="meta" id="appVersion"></p>
 </div></section>
 
 <div id="qtyModal" class="modal">
@@ -148,6 +149,7 @@ nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 </div></div>
 
 <script>
+const APP_VERSION="1.6.0";
 const SEED=[{"name": "Example: Pasta 16oz", "cat": "Pantry", "use": "Dinner", "qty": 2, "price": 1.25, "added": "2026-01-01", "status": "In stock"}, {"name": "Example: Soda 12pk", "cat": "Drinks", "use": "Drinks", "qty": 12, "price": 0.5, "packSize": 12, "packPrice": 6, "added": "2026-01-01", "status": "In stock"}, {"name": "Example: Cookies", "cat": "Sweets", "use": "Dessert", "qty": 1, "price": 3.49, "added": "2026-01-01", "status": "In stock"}];
 const DEFAULT_CATS=["Meal ingredient","Lunch","Snacks","Sweets","Drinks","Pantry","Medicine","Household"];
 const $=id=>document.getElementById(id);
@@ -496,6 +498,7 @@ $("importFile").onchange=e=>{const f=e.target.files[0];if(!f)return;
  }catch(err){alert("That file did not parse.")}})};
 $("resetBtn").onclick=()=>{if(confirm("Reset to the starter inventory? Your changes will be lost.")){
  items=SEED.map(x=>({...x,archived:false}));save()}};
+$("appVersion").textContent="Shelf Life v"+APP_VERSION;
 render();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script></body></html>
