@@ -20,6 +20,10 @@ label input,label select,label textarea{width:100%;margin-top:4px;color:#eef}
 .badge{display:inline-block;border-radius:8px;padding:1px 7px;font-size:12px;margin-left:6px;background:#6b5410;color:#ffe9a8;vertical-align:1px}
 .badge.bad{background:#8a3030;color:#ffd7d7}
 .badge.age{background:#2c3870;color:#aab4e8}
+.groupHead{display:flex;justify-content:space-between;gap:8px;align-items:baseline;width:100%;text-align:left;background:#101736;border:1px solid #2c3870;border-radius:10px;padding:9px 12px;margin:16px 0 2px;font-weight:700}
+.groupHead .meta{margin:0;font-weight:400;white-space:nowrap}
+.subHead{color:#8f9bd8;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin:14px 0 0}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
 .stat{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #232c5c}
 .bar{height:10px;background:#2c3870;border-radius:6px;overflow:hidden}.bar>div{height:100%;background:#3b6fe0}
 video{width:100%;border-radius:12px;display:none}
@@ -37,6 +41,21 @@ nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 <div class="card"><div class="row">
 <input id="search" placeholder="Search items, places, UPC" style="flex:1">
 <select id="catFilter"><option value="">All categories</option></select></div>
+<div class="controls">
+<label>Group by<select id="groupBy">
+<option value="cat">Category</option><option value="location">Location</option><option value="">No grouping</option>
+</select></label>
+<label>Sort by<select id="sortBy">
+<option value="name">Name A to Z</option>
+<option value="qtyAsc">Quantity, low first</option>
+<option value="qtyDesc">Quantity, high first</option>
+<option value="valueDesc">Value on hand, high first</option>
+<option value="priceDesc">Price each, high first</option>
+<option value="oldest">Oldest first</option>
+<option value="newest">Newest first</option>
+<option value="expires">Expiring soonest</option>
+</select></label>
+</div>
 <p class="meta" id="invSummary"></p><div id="list"></div></div>
 <div class="card"><div class="row"><b>Archived (used up)</b><span id="archCount" class="meta"></span>
 <button id="toggleArch" class="alt">Expand</button></div><div id="archList" style="display:none"></div></div>
@@ -52,9 +71,11 @@ nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 <label>Item name<input id="newName" placeholder="Item name"></label>
 <div class="grid">
 <label>Category<select id="newCat"></select></label>
+<label>Subcategory (optional)<input id="newSubcat" list="subcatList" placeholder="Soda, canned, first aid..."></label>
 <label>Location<input id="newLoc" list="locList" placeholder="Pantry, fridge, bathroom..."></label>
 </div>
 <input id="newCatName" placeholder="New category name" style="display:none;width:100%;margin-top:8px">
+<datalist id="subcatList"></datalist>
 <datalist id="locList"><option>Pantry</option><option>Fridge</option><option>Freezer</option>
 <option>Medicine cabinet</option><option>Bathroom</option><option>Garage</option><option>Laundry</option></datalist>
 <label>Use / meal (optional)<input id="newUse" placeholder="Dinner, lunch, first aid..."></label>
@@ -98,6 +119,7 @@ nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 <label>Item name<input id="editName"></label>
 <div class="grid">
 <label>Category<select id="editCat"></select></label>
+<label>Subcategory<input id="editSubcat" list="subcatList" placeholder="Soda, canned, first aid..."></label>
 <label>Location<input id="editLoc" list="locList" placeholder="Pantry, fridge, bathroom..."></label>
 </div>
 <input id="editCatName" placeholder="New category name" style="display:none;width:100%;margin-top:8px">
@@ -127,12 +149,19 @@ const DEFAULT_CATS=["Meal ingredient","Lunch","Snacks","Sweets","Drinks","Pantry
 const $=id=>document.getElementById(id);
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},
  set(k,v){try{localStorage.setItem(k,v)}catch(e){}},clear(k){try{localStorage.removeItem(k)}catch(e){}}};
-const ITEMS_KEY="shelf-life-v1",CATS_KEY="shelf-life-cats-v1";
+const ITEMS_KEY="shelf-life-v1",CATS_KEY="shelf-life-cats-v1",PREFS_KEY="shelf-life-prefs-v1";
 let items;try{items=JSON.parse(store.get(ITEMS_KEY))}catch(e){}
 if(!Array.isArray(items)||!items.length)items=SEED.map(x=>({...x,archived:false}));
 let customCats;try{customCats=JSON.parse(store.get(CATS_KEY))}catch(e){}
 if(!Array.isArray(customCats))customCats=[];
 function saveCats(){store.set(CATS_KEY,JSON.stringify(customCats))}
+let prefs;try{prefs=JSON.parse(store.get(PREFS_KEY))}catch(e){}
+if(!prefs||typeof prefs!=="object")prefs={};
+if(!Array.isArray(prefs.collapsed))prefs.collapsed=[];
+function savePrefs(){store.set(PREFS_KEY,JSON.stringify(prefs))}
+function allSubcats(){const seen=new Map();
+ items.forEach(x=>{if(x.subcat&&!seen.has(x.subcat.toLowerCase()))seen.set(x.subcat.toLowerCase(),x.subcat)});
+ return [...seen.values()].sort((a,b)=>a.localeCompare(b))}
 function allCats(){const seen=new Map();
  [...DEFAULT_CATS,...customCats,...items.map(x=>x.cat)].forEach(c=>{
   if(c&&!seen.has(c.toLowerCase()))seen.set(c.toLowerCase(),c)});
@@ -146,7 +175,8 @@ function refreshCatSelects(){const cf=$("catFilter").value,nc=$("newCat").value,
  $("catFilter").innerHTML=`<option value="">All categories</option>`+opts;
  $("newCat").innerHTML=opts+`<option value="__new">+ New category...</option>`;
  $("editCat").innerHTML=opts+`<option value="__new">+ New category...</option>`;
- if(cf)$("catFilter").value=cf;if(nc)$("newCat").value=nc;if(ec)$("editCat").value=ec}
+ if(cf)$("catFilter").value=cf;if(nc)$("newCat").value=nc;if(ec)$("editCat").value=ec;
+ $("subcatList").innerHTML=allSubcats().map(c=>`<option value="${esc(c)}">`).join("")}
 function save(){store.set(ITEMS_KEY,JSON.stringify(items));render()}
 const money=n=>"$"+(Math.round(n*100)/100).toFixed(2);
 const days=d=>d?Math.max(0,Math.round((Date.now()-new Date(d+"T12:00"))/864e5)):0;
@@ -170,7 +200,10 @@ function itemRow(x,i){
  // One quiet line under the name: category, where it lives (or what it is for),
  // price each, and pack size when it is a multi-pack. Everything else lives
  // on the edit screen, which opens by tapping the item itself.
- const meta=[x.cat,x.location||x.use,
+ const groupedBy=$("groupBy")?$("groupBy").value:"cat";
+ const meta=[groupedBy==="cat"?null:x.cat,
+  groupedBy==="cat"?null:x.subcat,
+  groupedBy==="location"?null:(x.location||x.use),
   x.price==null?"no price yet":money(x.price)+" ea",
   (x.packSize||1)>1?x.packSize+"-pack":null]
   .filter(Boolean).map(esc).join(" · ");
@@ -183,14 +216,59 @@ function itemRow(x,i){
  <button class="alt" data-d="1" data-i="${i}">+</button></div>`;
  return d}
 
+const byName=(a,b)=>a.x.name.localeCompare(b.x.name);
+const SORTERS={
+ name:byName,
+ qtyAsc:(a,b)=>a.x.qty-b.x.qty||byName(a,b),
+ qtyDesc:(a,b)=>b.x.qty-a.x.qty||byName(a,b),
+ valueDesc:(a,b)=>b.x.qty*(b.x.price||0)-a.x.qty*(a.x.price||0)||byName(a,b),
+ priceDesc:(a,b)=>(b.x.price||0)-(a.x.price||0)||byName(a,b),
+ oldest:(a,b)=>String(a.x.added).localeCompare(String(b.x.added))||byName(a,b),
+ newest:(a,b)=>String(b.x.added).localeCompare(String(a.x.added))||byName(a,b),
+ expires:(a,b)=>String(a.x.expires||"9999").localeCompare(String(b.x.expires||"9999"))||byName(a,b)};
+function groupHead(label,rows,collapsed){
+ const units=rows.reduce((t,r)=>t+r.x.qty,0);
+ const val=rows.reduce((t,r)=>t+r.x.qty*(r.x.price||0),0);
+ const h=document.createElement("button");h.className="groupHead";
+ h.dataset.group=label;
+ h.innerHTML=`<span>${collapsed?"▸":"▾"} ${esc(label)}</span>
+ <span class="meta">${rows.length} items · ${Math.round(units*10)/10} units · ${money(val)}</span>`;
+ return h}
 function render(){refreshCatSelects();
+ if(prefs.groupBy!=null)$("groupBy").value=prefs.groupBy;
+ if(prefs.sortBy)$("sortBy").value=prefs.sortBy;
  const q=$("search").value.toLowerCase(),cf=$("catFilter").value;
+ const groupBy=$("groupBy").value,sorter=SORTERS[$("sortBy").value]||byName;
  const active=items.filter(x=>!x.archived),arch=items.filter(x=>x.archived);
  $("list").innerHTML="";$("archList").innerHTML="";
- items.forEach((x,i)=>{if(x.archived){$("archList").appendChild(itemRow(x,i));return}
-  if(cf&&x.cat!==cf)return;
-  if(q&&![x.name,x.cat,x.location,x.use,x.upc,x.notes].filter(Boolean).join(" ").toLowerCase().includes(q))return;
-  $("list").appendChild(itemRow(x,i))});
+ const visible=items.map((x,i)=>({x,i})).filter(({x})=>!x.archived)
+  .filter(({x})=>!cf||x.cat===cf)
+  .filter(({x})=>!q||[x.name,x.cat,x.subcat,x.location,x.use,x.upc,x.notes]
+   .filter(Boolean).join(" ").toLowerCase().includes(q));
+ const appendRows=rows=>rows.forEach(({x,i})=>$("list").appendChild(itemRow(x,i)));
+ if(!groupBy){appendRows([...visible].sort(sorter))}
+ else{
+  const groups=new Map();
+  visible.forEach(r=>{const key=groupBy==="cat"?r.x.cat:(r.x.location||"No location set");
+   if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r)});
+  const catOrder=allCats();
+  const keys=[...groups.keys()].sort((a,b)=>groupBy==="cat"
+   ?catOrder.indexOf(a)-catOrder.indexOf(b)||a.localeCompare(b):a.localeCompare(b));
+  keys.forEach(key=>{const rows=groups.get(key);
+   const collapsed=prefs.collapsed.includes(groupBy+":"+key);
+   $("list").appendChild(groupHead(key,rows,collapsed));
+   if(collapsed)return;
+   if(groupBy==="cat"&&rows.some(r=>r.x.subcat)){
+    const subs=new Map();
+    rows.forEach(r=>{const sk=r.x.subcat||"General";
+     if(!subs.has(sk))subs.set(sk,[]);subs.get(sk).push(r)});
+    [...subs.keys()].sort((a,b)=>(a==="General"?-1:b==="General"?1:a.localeCompare(b)))
+     .forEach(sk=>{const sh=document.createElement("div");sh.className="subHead";
+      sh.textContent=sk;$("list").appendChild(sh);
+      appendRows([...subs.get(sk)].sort(sorter))});
+   }else appendRows([...rows].sort(sorter))});
+ }
+ items.forEach((x,i)=>{if(x.archived)$("archList").appendChild(itemRow(x,i))});
  const units=active.reduce((s,x)=>s+x.qty,0),val=active.reduce((s,x)=>s+x.qty*(x.price||0),0);
  const noPrice=active.filter(x=>x.price==null).length;
  $("invSummary").textContent=`${active.length} items · ${Math.round(units*10)/10} units · ${money(val)} on hand`+
@@ -213,14 +291,23 @@ function render(){refreshCatSelects();
  <div class="stat"><span>Expiring within 30 days</span><b>${soon.length?soon.map(x=>esc(x.name)+" ("+esc(x.expires)+")").join(", "):"none"}</b></div>
  <h2>Spend by category</h2>`+
  Object.keys(byCat).filter(c=>byCat[c]).sort((a,b)=>byCat[b]-byCat[a])
- .map(c=>`<div class="stat"><span>${esc(c)}</span><b>${money(byCat[c])}</b></div>
- <div class="bar"><div style="width:${totalSpend?byCat[c]/totalSpend*100:0}%"></div></div>`).join("");
+ .map(c=>{const subs={};items.filter(x=>x.cat===c&&x.subcat)
+   .forEach(x=>subs[x.subcat]=(subs[x.subcat]||0)+x.qty*(x.price||0));
+  return `<div class="stat"><span>${esc(c)}</span><b>${money(byCat[c])}</b></div>
+ <div class="bar"><div style="width:${totalSpend?byCat[c]/totalSpend*100:0}%"></div></div>`+
+  Object.keys(subs).sort((a,b)=>subs[b]-subs[a])
+   .map(sc=>`<div class="stat"><span style="padding-left:16px;color:#aab4e8">${esc(sc)}</span><span>${money(subs[sc])}</span></div>`).join("")}).join("");
  document.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{const x=items[+b.dataset.i];
   x.qty=Math.round(Math.max(0,x.qty+ +b.dataset.d)*10)/10;if(x.qty===0)x.archived=true;save()});
  document.querySelectorAll("[data-qty]").forEach(b=>b.onclick=()=>{qtyTarget=items[+b.dataset.qty];
   $("qtyTitle").textContent=qtyTarget.name;$("qtyInput").value=qtyTarget.qty;
   $("qtyModal").style.display="flex";setTimeout(()=>{$("qtyInput").focus();$("qtyInput").select()},50)});
  document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>openEdit(+b.dataset.edit));
+ document.querySelectorAll("[data-group]").forEach(h=>h.onclick=()=>{
+  const key=$("groupBy").value+":"+h.dataset.group;
+  prefs.collapsed=prefs.collapsed.includes(key)
+   ?prefs.collapsed.filter(k=>k!==key):[...prefs.collapsed,key];
+  savePrefs();render()});
 }
 let qtyTarget=null;
 $("qtyCancel").onclick=()=>$("qtyModal").style.display="none";
@@ -230,6 +317,8 @@ $("qtySave").onclick=()=>{const n=parseFloat($("qtyInput").value);
  $("qtyModal").style.display="none";save()};
 $("qtyInput").addEventListener("keydown",e=>{if(e.key==="Enter")$("qtySave").click()});
 $("search").oninput=render;$("catFilter").onchange=render;
+$("groupBy").onchange=()=>{prefs.groupBy=$("groupBy").value;savePrefs();render()};
+$("sortBy").onchange=()=>{prefs.sortBy=$("sortBy").value;savePrefs();render()};
 $("toggleArch").onclick=()=>{const el=$("archList"),open=el.style.display!=="none";
  el.style.display=open?"none":"block";$("toggleArch").textContent=open?"Expand":"Collapse"};
 
@@ -263,7 +352,7 @@ function readPricing(sizeId,packId,eachId){const packSize=Math.max(1,Math.round(
 
 let editTarget=null;
 function openEdit(i){editTarget=items[i];const x=editTarget;refreshCatSelects();
- $("editName").value=x.name||"";$("editCat").value=x.cat||DEFAULT_CATS[0];
+ $("editName").value=x.name||"";$("editCat").value=x.cat||DEFAULT_CATS[0];$("editSubcat").value=x.subcat||"";
  $("editCatName").value="";$("editCatName").style.display="none";
  $("editLoc").value=x.location||"";$("editUse").value=x.use||"";
  $("editQty").value=x.qty;$("editPackSize").value=x.packSize||1;
@@ -278,7 +367,7 @@ $("editSave").onclick=()=>{if(!editTarget)return;
  const name=$("editName").value.trim();if(!name)return alert("Give it a name first.");
  const cat=pickedCat("editCat","editCatName");if(!cat)return;
  const qty=num($("editQty").value);if(qty==null||qty<0)return alert("Quantity needs to be a number, zero or more.");
- Object.assign(editTarget,{name,cat,location:$("editLoc").value.trim(),
+ Object.assign(editTarget,{name,cat,subcat:$("editSubcat").value.trim(),location:$("editLoc").value.trim(),
   use:$("editUse").value.trim(),qty:Math.round(qty*10)/10,
   ...readPricing("editPackSize","editPackPrice","editPriceEach"),
   expires:$("editExpires").value||null,lowAt:num($("editLowAt").value),
@@ -295,7 +384,7 @@ $("addBtn").onclick=()=>{const name=$("newName").value.trim();if(!name)return al
  const cat=pickedCat("newCat","newCatName");if(!cat)return;
  const qty=num($("newQty").value);if(qty==null||qty<=0)return alert("Quantity needs to be more than zero.");
  const upc=$("upc").value.trim();
- const entry={name,cat,location:$("newLoc").value.trim(),use:$("newUse").value.trim(),
+ const entry={name,cat,subcat:$("newSubcat").value.trim(),location:$("newLoc").value.trim(),use:$("newUse").value.trim(),
   qty:Math.round(qty*10)/10,...readPricing("newPackSize","newPackPrice","newPriceEach"),
   expires:$("newExpires").value||null,lowAt:num($("newLowAt").value),
   notes:$("newNotes").value.trim(),
@@ -306,12 +395,12 @@ $("addBtn").onclick=()=>{const name=$("newName").value.trim();if(!name)return al
   const keepAdded=existing.added;
   Object.assign(existing,entry,{qty:Math.round((existing.qty+entry.qty)*10)/10,added:keepAdded,archived:false});
  }else items.unshift(entry);
- ["newName","newPackPrice","newPriceEach","newUse","newLoc","newNotes","newExpires","newLowAt","upc","newCatName"]
+ ["newName","newPackPrice","newPriceEach","newUse","newLoc","newSubcat","newNotes","newExpires","newLowAt","upc","newCatName"]
   .forEach(id=>$(id).value="");
  $("newQty").value=1;$("newPackSize").value=1;$("newCatName").style.display="none";
  $("scanMsg").textContent="";save();alert("Added "+name)};
 
-function prefillFromItem(x){$("newName").value=x.name;$("newCat").value=x.cat;
+function prefillFromItem(x){$("newName").value=x.name;$("newCat").value=x.cat;$("newSubcat").value=x.subcat||"";
  $("newLoc").value=x.location||"";$("newUse").value=x.use||"";
  $("newPackSize").value=x.packSize||1;
  $("newPackPrice").value=x.packPrice??(x.price!=null?Math.round(x.price*(x.packSize||1)*100)/100:"");
@@ -360,8 +449,8 @@ function download(name,text,type){const a=document.createElement("a");
  a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
 $("exportJson").onclick=()=>download("shelf-life-backup.json",JSON.stringify(items,null,1),"application/json");
 $("exportCsv").onclick=()=>download("shelf-life.csv",
- "name,category,location,use,qty,pack_size,pack_price,price_each,added,expires,low_at,upc,notes,archived\n"+items.map(x=>
- [x.name,x.cat,x.location||"",x.use||"",x.qty,x.packSize||1,x.packPrice??"",x.price||"",x.added,
+ "name,category,subcategory,location,use,qty,pack_size,pack_price,price_each,added,expires,low_at,upc,notes,archived\n"+items.map(x=>
+ [x.name,x.cat,x.subcat||"",x.location||"",x.use||"",x.qty,x.packSize||1,x.packPrice??"",x.price||"",x.added,
   x.expires||"",x.lowAt??"",x.upc||"",x.notes||"",x.archived]
  .map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n"),"text/csv");
 $("importFile").onchange=e=>{const f=e.target.files[0];if(!f)return;

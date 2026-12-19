@@ -11,6 +11,7 @@ Your data lives in your browser's local storage on your device.
 - Camera UPC scanning with free Open Food Facts / Open Products Facts lookup (typed UPC works too), a suggested price from Open Prices when one exists, and price/category memory by UPC so repeat scans fill themselves in
 - Stats: value on hand, total tracked spend, category breakdown, days in inventory, low stock, and items expiring within 30 days
 - Clean item rows with one detail line; tap an item to edit it
+- Group the list by category (with optional subcategories) or location, collapse groups, and sort by name, quantity, value, price, age, or expiry; your choices are remembered
 - Export/import JSON backup (replace or merge with current items), CSV export
 - Installable PWA; works offline after first load
 
