@@ -95,6 +95,8 @@ nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 <section id="tab-data" style="display:none"><div class="card">
 <h2>Backup &amp; export</h2>
 <div class="row"><button id="exportJson">Export JSON</button>
+<button id="shareJson" class="alt">Share backup</button>
+<button id="copyJson" class="alt">Copy backup</button>
 <button id="exportCsv" class="alt">Export CSV</button>
 <label class="alt" style="background:#2c3870;border-radius:10px;padding:9px 14px;margin:0;color:#eef;font-size:15px">Import JSON
 <input id="importFile" type="file" accept=".json" style="display:none"></label></div>
@@ -102,7 +104,7 @@ nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 <input id="importMerge" type="checkbox" style="width:auto"> Merge import with current items instead of replacing them</label>
 <label style="display:flex;gap:8px;align-items:center;color:#eef;font-size:15px">
 <input id="importKeep" type="checkbox" style="width:auto"> When merging, keep my current quantities and prices</label>
-<p class="meta">Merging keeps items you already added, updates any that match by UPC or name and date, and drops the untouched example items. Keeping quantities and prices means a merge only fills in category, subcategory, location, use, and notes on matched items, which makes it safe for applying tags after a count. Everything lives in this browser's local storage. Export a backup now and then; clearing browser data wipes it.</p>
+<p class="meta">To send your inventory to Muse after a count, tap Share backup and pick where it goes, or Copy backup and paste it into the chat. Export JSON downloads the same file. Merging keeps items you already added, updates any that match by UPC or name and date, and drops the untouched example items. Keeping quantities and prices means a merge only fills in category, subcategory, location, use, and notes on matched items, which makes it safe for applying tags after a count. Everything lives in this browser's local storage. Export a backup now and then; clearing browser data wipes it.</p>
 <div class="row"><button id="resetBtn" class="warn">Reset to starter inventory</button></div>
 </div></section>
 
@@ -449,7 +451,23 @@ $("scan").onclick=async()=>{
 
 function download(name,text,type){const a=document.createElement("a");
  a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
-$("exportJson").onclick=()=>download("shelf-life-backup.json",JSON.stringify(items,null,1),"application/json");
+const backupName=()=>"shelf-life-"+new Date().toISOString().slice(0,10)+".json";
+const backupText=()=>JSON.stringify(items,null,1);
+$("exportJson").onclick=()=>download(backupName(),backupText(),"application/json");
+$("shareJson").onclick=async()=>{const file=new File([backupText()],backupName(),{type:"application/json"});
+ if(navigator.canShare&&navigator.canShare({files:[file]})){
+  try{await navigator.share({files:[file],title:"Shelf Life inventory",
+   text:"Shelf Life inventory backup, "+items.length+" items"});return}
+  catch(e){if(e.name==="AbortError")return}}
+ download(backupName(),backupText(),"application/json");
+ alert("Sharing is not available here, so the backup downloaded instead. Attach that file in the chat.")};
+$("copyJson").onclick=async()=>{try{await navigator.clipboard.writeText(backupText());
+  alert("Backup copied. Paste it into the chat with Muse.")}
+ catch(e){const ta=document.createElement("textarea");ta.value=backupText();
+  document.body.appendChild(ta);ta.select();
+  try{document.execCommand("copy");alert("Backup copied. Paste it into the chat with Muse.")}
+  catch(err){alert("Copy was blocked. Use Export JSON and attach the file instead.")}
+  ta.remove()}};
 $("exportCsv").onclick=()=>download("shelf-life.csv",
  "name,category,subcategory,location,use,qty,pack_size,pack_price,price_each,added,expires,low_at,upc,notes,archived\n"+items.map(x=>
  [x.name,x.cat,x.subcat||"",x.location||"",x.use||"",x.qty,x.packSize||1,x.packPrice??"",x.price||"",x.added,
