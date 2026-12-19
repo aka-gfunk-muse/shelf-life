@@ -7,16 +7,23 @@ h1{font-size:22px}h2{font-size:17px;margin:18px 0 8px}
 .card{background:#18204a;border:1px solid #2c3870;border-radius:14px;padding:14px;margin:12px 0}
 button{background:#3b6fe0;color:#fff;border:0;border-radius:10px;padding:9px 14px;font-size:15px}
 button.alt{background:#2c3870}button.warn{background:#8a3030}
-input,select{background:#0d1330;color:#eef;border:1px solid #44519b;border-radius:10px;padding:9px;font-size:15px}
+input,select,textarea{background:#0d1330;color:#eef;border:1px solid #44519b;border-radius:10px;padding:9px;font-size:15px;box-sizing:border-box}
+label{display:block;font-size:13px;color:#aab4e8;margin:10px 0 4px}
+label input,label select,label textarea{width:100%;margin-top:4px;color:#eef}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
 .item{display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid #2c3870;align-items:center}
 .item>div:first-child{flex:1;min-width:0}
 .stepper{display:flex;gap:6px;flex-wrap:nowrap;flex-shrink:0;align-items:center}
 .meta{color:#aab4e8;font-size:13px}.qty{min-width:44px;text-align:center}
+.badge{display:inline-block;border-radius:8px;padding:1px 7px;font-size:12px;margin-left:6px;background:#6b5410;color:#ffe9a8}
+.badge.bad{background:#8a3030;color:#ffd7d7}
 .stat{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #232c5c}
 .bar{height:10px;background:#2c3870;border-radius:6px;overflow:hidden}.bar>div{height:100%;background:#3b6fe0}
 video{width:100%;border-radius:12px;display:none}
 nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);align-items:center;justify-content:center;z-index:50;padding:12px;box-sizing:border-box}
+.modal>div{background:#18204a;border:1px solid #44519b;border-radius:16px;padding:20px;width:min(92vw,440px);max-height:92vh;overflow-y:auto;box-sizing:border-box}
 </style></head><body>
 <h1>🥫 Shelf Life</h1>
 <nav>
@@ -26,7 +33,7 @@ nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 
 <section id="tab-inv">
 <div class="card"><div class="row">
-<input id="search" placeholder="Search items" style="flex:1">
+<input id="search" placeholder="Search items, places, UPC" style="flex:1">
 <select id="catFilter"><option value="">All categories</option></select></div>
 <p class="meta" id="invSummary"></p><div id="list"></div></div>
 <div class="card"><div class="row"><b>Archived (used up)</b><span id="archCount" class="meta"></span>
@@ -40,75 +47,153 @@ nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 <div class="row"><input id="upc" placeholder="UPC barcode" inputmode="numeric" style="flex:1">
 <button id="lookup" class="alt">Look up</button><button id="scan">Scan</button></div>
 <video id="cam" playsinline></video><p class="meta" id="scanMsg"></p>
-<div class="row" style="margin-top:10px"><input id="newName" placeholder="Item name" style="flex:2">
-<input id="newQty" type="number" step="0.1" min="0" value="1" style="width:80px">
-<input id="newPrice" type="number" step="0.01" min="0" placeholder="$ each" style="width:90px"></div>
-<div class="row" style="margin-top:10px"><select id="newCat"></select>
-<input id="newUse" placeholder="Use / meal (optional)" style="flex:1">
-<button id="addBtn">Add to inventory</button></div>
-<p class="meta">Tip: scan items as you unpack groceries. Multi-packs: enter the count as quantity and pack price divided by count as price each.</p>
+<label>Item name<input id="newName" placeholder="Item name"></label>
+<div class="grid">
+<label>Category<select id="newCat"></select></label>
+<label>Location<input id="newLoc" list="locList" placeholder="Pantry, fridge, bathroom..."></label>
+</div>
+<input id="newCatName" placeholder="New category name" style="display:none;width:100%;margin-top:8px">
+<datalist id="locList"><option>Pantry</option><option>Fridge</option><option>Freezer</option>
+<option>Medicine cabinet</option><option>Bathroom</option><option>Garage</option><option>Laundry</option></datalist>
+<label>Use / meal (optional)<input id="newUse" placeholder="Dinner, lunch, first aid..."></label>
+<div class="grid">
+<label>Quantity on hand (units)<input id="newQty" type="number" step="0.1" min="0" value="1"></label>
+<label>Units per pack<input id="newPackSize" type="number" step="1" min="1" value="1"></label>
+<label>Price paid per pack ($)<input id="newPackPrice" type="number" step="0.01" min="0" placeholder="0.00"></label>
+<label>Price each<input id="newPriceEach" type="number" step="0.0001" min="0" placeholder="auto"></label>
+<label>Expires / best by (optional)<input id="newExpires" type="date"></label>
+<label>Warn when at or below (optional)<input id="newLowAt" type="number" step="0.1" min="0" placeholder="e.g. 2"></label>
+</div>
+<label>Notes (optional)<input id="newNotes" placeholder="Store, size, anything worth remembering"></label>
+<div class="row" style="margin-top:14px"><button id="addBtn">Add to inventory</button></div>
+<p class="meta">Multi-packs: quantity is individual units (a 24-pack is 24), units per pack is 24, and price paid per pack is what the whole pack cost. Price each fills in on its own. Prices are remembered by UPC, so the next scan of the same item brings its price and category back.</p>
 </div></section>
 
 <section id="tab-data" style="display:none"><div class="card">
 <h2>Backup &amp; export</h2>
 <div class="row"><button id="exportJson">Export JSON</button>
 <button id="exportCsv" class="alt">Export CSV</button>
-<label class="alt" style="background:#2c3870;border-radius:10px;padding:9px 14px">Import JSON
+<label class="alt" style="background:#2c3870;border-radius:10px;padding:9px 14px;margin:0;color:#eef;font-size:15px">Import JSON
 <input id="importFile" type="file" accept=".json" style="display:none"></label></div>
 <p class="meta">Everything lives in this browser's local storage. Export a backup now and then; clearing browser data wipes it.</p>
 <div class="row"><button id="resetBtn" class="warn">Reset to starter inventory</button></div>
 </div></section>
 
-<div id="qtyModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);align-items:center;justify-content:center;z-index:50">
-<div style="background:#18204a;border:1px solid #44519b;border-radius:16px;padding:20px;width:min(88vw,360px)">
+<div id="qtyModal" class="modal">
+<div>
 <h2 id="qtyTitle" style="margin:0 0 4px"></h2>
 <p class="meta">How many do you actually have? Tenths are fine, like 0.5 for half a pack. Zero archives it.</p>
-<input id="qtyInput" type="number" step="0.1" min="0" inputmode="decimal" style="width:100%;box-sizing:border-box;font-size:22px;text-align:center">
+<input id="qtyInput" type="number" step="0.1" min="0" inputmode="decimal" style="width:100%;font-size:22px;text-align:center">
 <div class="row" style="justify-content:flex-end;margin-top:16px">
 <button id="qtyCancel" class="alt">Cancel</button><button id="qtySave">Save</button></div>
 </div></div>
 
+<div id="editModal" class="modal">
+<div>
+<h2 style="margin:0 0 4px">Edit item</h2>
+<label>Item name<input id="editName"></label>
+<div class="grid">
+<label>Category<select id="editCat"></select></label>
+<label>Location<input id="editLoc" list="locList" placeholder="Pantry, fridge, bathroom..."></label>
+</div>
+<input id="editCatName" placeholder="New category name" style="display:none;width:100%;margin-top:8px">
+<label>Use / meal<input id="editUse"></label>
+<div class="grid">
+<label>Quantity on hand (units)<input id="editQty" type="number" step="0.1" min="0"></label>
+<label>Units per pack<input id="editPackSize" type="number" step="1" min="1"></label>
+<label>Price paid per pack ($)<input id="editPackPrice" type="number" step="0.01" min="0" placeholder="0.00"></label>
+<label>Price each<input id="editPriceEach" type="number" step="0.0001" min="0" placeholder="auto"></label>
+<label>Expires / best by<input id="editExpires" type="date"></label>
+<label>Warn when at or below<input id="editLowAt" type="number" step="0.1" min="0" placeholder="optional"></label>
+<label>Date added<input id="editAdded" type="date"></label>
+<label>UPC barcode<input id="editUpc" inputmode="numeric"></label>
+</div>
+<label>Notes<input id="editNotes" placeholder="Store, size, anything worth remembering"></label>
+<label style="display:flex;gap:8px;align-items:center;color:#eef;font-size:15px">
+<input id="editArchived" type="checkbox" style="width:auto"> Archived (used up)</label>
+<div class="row" style="justify-content:space-between;margin-top:16px">
+<button id="editDelete" class="warn">Delete</button>
+<span class="row"><button id="editCancel" class="alt">Cancel</button><button id="editSave">Save</button></span>
+</div>
+</div></div>
+
 <script>
-const SEED=[{"name": "Example: Pasta 16oz", "cat": "Pantry", "use": "Dinner", "qty": 2, "price": 1.25, "added": "2026-01-01", "status": "In stock"}, {"name": "Example: Soda 12pk", "cat": "Drinks", "use": "Drinks", "qty": 12, "price": 0.5, "added": "2026-01-01", "status": "In stock"}, {"name": "Example: Cookies", "cat": "Sweets", "use": "Dessert", "qty": 1, "price": 3.49, "added": "2026-01-01", "status": "In stock"}];
-const CATS=["Meal ingredient","Lunch","Snacks","Sweets","Drinks","Pantry","Household"];
+const SEED=[{"name": "Example: Pasta 16oz", "cat": "Pantry", "use": "Dinner", "qty": 2, "price": 1.25, "added": "2026-01-01", "status": "In stock"}, {"name": "Example: Soda 12pk", "cat": "Drinks", "use": "Drinks", "qty": 12, "price": 0.5, "packSize": 12, "packPrice": 6, "added": "2026-01-01", "status": "In stock"}, {"name": "Example: Cookies", "cat": "Sweets", "use": "Dessert", "qty": 1, "price": 3.49, "added": "2026-01-01", "status": "In stock"}];
+const DEFAULT_CATS=["Meal ingredient","Lunch","Snacks","Sweets","Drinks","Pantry","Medicine","Household"];
 const $=id=>document.getElementById(id);
-const store={get(){try{return localStorage.getItem("shelf-life-v1")}catch(e){return null}},
- set(v){try{localStorage.setItem("shelf-life-v1",v)}catch(e){}},clear(){try{localStorage.removeItem("shelf-life-v1")}catch(e){}}};
-let items;try{items=JSON.parse(store.get())}catch(e){}
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},
+ set(k,v){try{localStorage.setItem(k,v)}catch(e){}},clear(k){try{localStorage.removeItem(k)}catch(e){}}};
+const ITEMS_KEY="shelf-life-v1",CATS_KEY="shelf-life-cats-v1";
+let items;try{items=JSON.parse(store.get(ITEMS_KEY))}catch(e){}
 if(!Array.isArray(items)||!items.length)items=SEED.map(x=>({...x,archived:false}));
-function save(){store.set(JSON.stringify(items));render()}
+let customCats;try{customCats=JSON.parse(store.get(CATS_KEY))}catch(e){}
+if(!Array.isArray(customCats))customCats=[];
+function saveCats(){store.set(CATS_KEY,JSON.stringify(customCats))}
+function allCats(){const seen=new Map();
+ [...DEFAULT_CATS,...customCats,...items.map(x=>x.cat)].forEach(c=>{
+  if(c&&!seen.has(c.toLowerCase()))seen.set(c.toLowerCase(),c)});
+ return [...seen.values()]}
+function registerCat(name){name=(name||"").trim();if(!name)return null;
+ const existing=allCats().find(c=>c.toLowerCase()===name.toLowerCase());
+ if(existing)return existing;
+ customCats.push(name);saveCats();return name}
+function refreshCatSelects(){const cf=$("catFilter").value,nc=$("newCat").value,ec=$("editCat").value;
+ const opts=allCats().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("");
+ $("catFilter").innerHTML=`<option value="">All categories</option>`+opts;
+ $("newCat").innerHTML=opts+`<option value="__new">+ New category...</option>`;
+ $("editCat").innerHTML=opts+`<option value="__new">+ New category...</option>`;
+ if(cf)$("catFilter").value=cf;if(nc)$("newCat").value=nc;if(ec)$("editCat").value=ec}
+function save(){store.set(ITEMS_KEY,JSON.stringify(items));render()}
 const money=n=>"$"+(Math.round(n*100)/100).toFixed(2);
-const days=d=>Math.max(0,Math.round((Date.now()-new Date(d+"T12:00"))/864e5));
+const days=d=>d?Math.max(0,Math.round((Date.now()-new Date(d+"T12:00"))/864e5)):0;
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num=v=>{const n=parseFloat(v);return isNaN(n)?null:n};
 
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{
  ["inv","stats","add","data"].forEach(t=>$("tab-"+t).style.display=t===b.dataset.tab?"block":"none");
  document.querySelectorAll("[data-tab]").forEach(x=>x.className=x===b?"":"alt");render()});
-CATS.forEach(c=>{$("catFilter").insertAdjacentHTML("beforeend",`<option>${c}</option>`);
- $("newCat").insertAdjacentHTML("beforeend",`<option>${c}</option>`)});
 
+function packInfo(x){const ps=x.packSize||1;
+ if(x.price==null)return "no price yet";
+ if(ps>1)return `${ps}-pack · ${money(x.packPrice??x.price*ps)}/pack (${money(x.price)} ea)`;
+ return money(x.price)+" ea"}
+function badges(x){if(x.archived)return "";let out="";
+ if(x.lowAt!=null&&x.qty<=x.lowAt)out+=`<span class="badge">low stock</span>`;
+ if(x.expires){const d=Math.round((new Date(x.expires+"T12:00")-Date.now())/864e5);
+  if(d<0)out+=`<span class="badge bad">expired ${x.expires}</span>`;
+  else if(d<=30)out+=`<span class="badge">expires in ${d}d</span>`}
+ return out}
 function itemRow(x,i){
  const d=document.createElement("div");d.className="item";
- d.innerHTML=`<div><b>${x.name}</b><div class="meta">${x.cat} · ${x.use||""} · added ${x.added} (${days(x.added)}d)${x.price?" · "+money(x.price)+" ea":""}</div></div>
- <div class="stepper"><button class="alt" data-d="-1" data-i="${i}">−</button>
+ const meta=[x.cat,x.location,x.use,"added "+x.added+" ("+days(x.added)+"d)",packInfo(x)]
+  .filter(Boolean).map(esc).join(" · ");
+ d.innerHTML=`<div><b>${esc(x.name)}</b>${badges(x)}<div class="meta">${meta}</div>
+ ${x.notes?`<div class="meta">${esc(x.notes)}</div>`:""}</div>
+ <div class="stepper"><button class="alt" data-edit="${i}" title="Edit item">✎</button>
+ <button class="alt" data-d="-1" data-i="${i}">−</button>
  <button class="alt qty" data-qty="${i}">${x.qty}</button>
  <button class="alt" data-d="1" data-i="${i}">+</button></div>`;
  return d}
 
-function render(){
+function render(){refreshCatSelects();
  const q=$("search").value.toLowerCase(),cf=$("catFilter").value;
  const active=items.filter(x=>!x.archived),arch=items.filter(x=>x.archived);
  $("list").innerHTML="";$("archList").innerHTML="";
  items.forEach((x,i)=>{if(x.archived){$("archList").appendChild(itemRow(x,i));return}
-  if(cf&&x.cat!==cf)return;if(q&&!x.name.toLowerCase().includes(q))return;
+  if(cf&&x.cat!==cf)return;
+  if(q&&![x.name,x.cat,x.location,x.use,x.upc,x.notes].filter(Boolean).join(" ").toLowerCase().includes(q))return;
   $("list").appendChild(itemRow(x,i))});
  const units=active.reduce((s,x)=>s+x.qty,0),val=active.reduce((s,x)=>s+x.qty*(x.price||0),0);
- $("invSummary").textContent=`${active.length} items · ${Math.round(units*10)/10} units · ${money(val)} on hand`;
+ const noPrice=active.filter(x=>x.price==null).length;
+ $("invSummary").textContent=`${active.length} items · ${Math.round(units*10)/10} units · ${money(val)} on hand`+
+  (noPrice?` · ${noPrice} without a price`:"");
  $("archCount").textContent=`(${arch.length})`;
- // stats
  const byCat={};items.forEach(x=>byCat[x.cat]=(byCat[x.cat]||0)+x.qty*(x.price||0));
  const totalSpend=Object.values(byCat).reduce((a,b)=>a+b,0);
  const oldest=active.length?Math.max(...active.map(x=>days(x.added))):0;
  const avgAge=active.length?active.reduce((s,x)=>s+days(x.added),0)/active.length:0;
+ const low=active.filter(x=>x.lowAt!=null&&x.qty<=x.lowAt);
+ const soon=active.filter(x=>x.expires&&Math.round((new Date(x.expires+"T12:00")-Date.now())/864e5)<=30);
  $("statsBox").innerHTML=`<h2>Stats</h2>
  <div class="stat"><span>Items on hand</span><b>${active.length}</b></div>
  <div class="stat"><span>Units on hand</span><b>${Math.round(units*10)/10}</b></div>
@@ -116,14 +201,18 @@ function render(){
  <div class="stat"><span>Total tracked spend (incl. archived)</span><b>${money(totalSpend)}</b></div>
  <div class="stat"><span>Oldest item</span><b>${oldest} days</b></div>
  <div class="stat"><span>Average days in inventory</span><b>${avgAge.toFixed(1)}</b></div>
+ <div class="stat"><span>Low stock</span><b>${low.length?low.map(x=>esc(x.name)).join(", "):"none"}</b></div>
+ <div class="stat"><span>Expiring within 30 days</span><b>${soon.length?soon.map(x=>esc(x.name)+" ("+esc(x.expires)+")").join(", "):"none"}</b></div>
  <h2>Spend by category</h2>`+
- CATS.filter(c=>byCat[c]).map(c=>`<div class="stat"><span>${c}</span><b>${money(byCat[c])}</b></div>
+ Object.keys(byCat).filter(c=>byCat[c]).sort((a,b)=>byCat[b]-byCat[a])
+ .map(c=>`<div class="stat"><span>${esc(c)}</span><b>${money(byCat[c])}</b></div>
  <div class="bar"><div style="width:${totalSpend?byCat[c]/totalSpend*100:0}%"></div></div>`).join("");
  document.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{const x=items[+b.dataset.i];
   x.qty=Math.round(Math.max(0,x.qty+ +b.dataset.d)*10)/10;if(x.qty===0)x.archived=true;save()});
  document.querySelectorAll("[data-qty]").forEach(b=>b.onclick=()=>{qtyTarget=items[+b.dataset.qty];
   $("qtyTitle").textContent=qtyTarget.name;$("qtyInput").value=qtyTarget.qty;
   $("qtyModal").style.display="flex";setTimeout(()=>{$("qtyInput").focus();$("qtyInput").select()},50)});
+ document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>openEdit(+b.dataset.edit));
 }
 let qtyTarget=null;
 $("qtyCancel").onclick=()=>$("qtyModal").style.display="none";
@@ -136,20 +225,116 @@ $("search").oninput=render;$("catFilter").onchange=render;
 $("toggleArch").onclick=()=>{const el=$("archList"),open=el.style.display!=="none";
  el.style.display=open?"none":"block";$("toggleArch").textContent=open?"Expand":"Collapse"};
 
+// Category pickers: choosing "+ New category..." reveals a name box.
+function wireCatPicker(selId,inputId){$(selId).onchange=()=>{
+ const isNew=$(selId).value==="__new";$(inputId).style.display=isNew?"block":"none";
+ if(isNew)$(inputId).focus()}}
+wireCatPicker("newCat","newCatName");wireCatPicker("editCat","editCatName");
+function pickedCat(selId,inputId){if($(selId).value!=="__new")return $(selId).value;
+ const name=$(inputId).value.trim();
+ if(!name){alert("Type a name for the new category, or pick an existing one.");return null}
+ return registerCat(name)}
+
+// Pack price and price each keep each other in sync. Changing pack size keeps
+// price each steady and recomputes the pack price, so value never jumps.
+function wirePriceSync(sizeId,packId,eachId){
+ const sync=from=>{const size=Math.max(1,num($(sizeId).value)||1);
+  if(from==="each"){const each=num($(eachId).value);
+   $(packId).value=each==null?"":Math.round(each*size*100)/100}
+  else{const pack=num($(packId).value);
+   $(eachId).value=pack==null?"":Math.round(pack/size*10000)/10000}};
+ $(packId).oninput=()=>sync("pack");$(eachId).oninput=()=>sync("each");
+ $(sizeId).oninput=()=>sync("each")}
+wirePriceSync("newPackSize","newPackPrice","newPriceEach");
+wirePriceSync("editPackSize","editPackPrice","editPriceEach");
+function readPricing(sizeId,packId,eachId){const packSize=Math.max(1,Math.round(num($(sizeId).value)||1));
+ let packPrice=num($(packId).value),price=num($(eachId).value);
+ if(packPrice!=null)price=packPrice/packSize;
+ else if(price!=null)packPrice=price*packSize;
+ return{packSize,packPrice,price}}
+
+let editTarget=null;
+function openEdit(i){editTarget=items[i];const x=editTarget;refreshCatSelects();
+ $("editName").value=x.name||"";$("editCat").value=x.cat||DEFAULT_CATS[0];
+ $("editCatName").value="";$("editCatName").style.display="none";
+ $("editLoc").value=x.location||"";$("editUse").value=x.use||"";
+ $("editQty").value=x.qty;$("editPackSize").value=x.packSize||1;
+ $("editPackPrice").value=x.packPrice??(x.price!=null?Math.round(x.price*(x.packSize||1)*100)/100:"");
+ $("editPriceEach").value=x.price??"";
+ $("editExpires").value=x.expires||"";$("editLowAt").value=x.lowAt??"";
+ $("editAdded").value=x.added||"";$("editUpc").value=x.upc||"";
+ $("editNotes").value=x.notes||"";$("editArchived").checked=!!x.archived;
+ $("editModal").style.display="flex"}
+$("editCancel").onclick=()=>$("editModal").style.display="none";
+$("editSave").onclick=()=>{if(!editTarget)return;
+ const name=$("editName").value.trim();if(!name)return alert("Give it a name first.");
+ const cat=pickedCat("editCat","editCatName");if(!cat)return;
+ const qty=num($("editQty").value);if(qty==null||qty<0)return alert("Quantity needs to be a number, zero or more.");
+ Object.assign(editTarget,{name,cat,location:$("editLoc").value.trim(),
+  use:$("editUse").value.trim(),qty:Math.round(qty*10)/10,
+  ...readPricing("editPackSize","editPackPrice","editPriceEach"),
+  expires:$("editExpires").value||null,lowAt:num($("editLowAt").value),
+  added:$("editAdded").value||editTarget.added,upc:$("editUpc").value.trim(),
+  notes:$("editNotes").value.trim(),
+  archived:$("editArchived").checked||qty===0});
+ $("editModal").style.display="none";save()};
+$("editDelete").onclick=()=>{if(!editTarget)return;
+ if(!confirm("Delete "+editTarget.name+" for good? Archiving keeps its spend in the stats; deleting does not."))return;
+ items=items.filter(x=>x!==editTarget);editTarget=null;
+ $("editModal").style.display="none";save()};
+
 $("addBtn").onclick=()=>{const name=$("newName").value.trim();if(!name)return alert("Give it a name first.");
- items.unshift({name,cat:$("newCat").value,use:$("newUse").value.trim(),
- qty:Math.round((parseFloat($("newQty").value)||1)*10)/10,
- price:parseFloat($("newPrice").value)||null,
- added:new Date().toISOString().slice(0,10),archived:false,upc:$("upc").value.trim()});
- $("newName").value="";$("newPrice").value="";$("newUse").value="";$("upc").value="";
- save();alert("Added "+name)};
-async function lookupUPC(code){$("scanMsg").textContent="Looking up "+code+"…";
- try{const r=await fetch("https://world.openfoodfacts.org/api/v2/product/"+code+".json?fields=product_name,brands,quantity");
-  const j=await r.json();const p=j.product;
-  if(p&&(p.product_name||p.brands)){$("newName").value=[p.brands,p.product_name,p.quantity].filter(Boolean).join(" ");
-   $("scanMsg").textContent="Found it. Check the name, set quantity and price, tap Add."}
-  else $("scanMsg").textContent="Not in the free database. Type the name once; the UPC is saved with the item."}
- catch(e){$("scanMsg").textContent="Lookup failed (offline?). Type the name manually."}}
+ const cat=pickedCat("newCat","newCatName");if(!cat)return;
+ const qty=num($("newQty").value);if(qty==null||qty<=0)return alert("Quantity needs to be more than zero.");
+ const upc=$("upc").value.trim();
+ const entry={name,cat,location:$("newLoc").value.trim(),use:$("newUse").value.trim(),
+  qty:Math.round(qty*10)/10,...readPricing("newPackSize","newPackPrice","newPriceEach"),
+  expires:$("newExpires").value||null,lowAt:num($("newLowAt").value),
+  notes:$("newNotes").value.trim(),
+  added:new Date().toISOString().slice(0,10),archived:false,upc};
+ const existing=upc?items.find(x=>x.upc&&x.upc===upc):null;
+ if(existing&&confirm("That UPC is already in your inventory as \""+existing.name+"\" ("+existing.qty+" on hand"+
+   (existing.archived?", archived":"")+").\n\nOK adds this quantity to that item and updates its details. Cancel adds it as a separate batch.")){
+  const keepAdded=existing.added;
+  Object.assign(existing,entry,{qty:Math.round((existing.qty+entry.qty)*10)/10,added:keepAdded,archived:false});
+ }else items.unshift(entry);
+ ["newName","newPackPrice","newPriceEach","newUse","newLoc","newNotes","newExpires","newLowAt","upc","newCatName"]
+  .forEach(id=>$(id).value="");
+ $("newQty").value=1;$("newPackSize").value=1;$("newCatName").style.display="none";
+ $("scanMsg").textContent="";save();alert("Added "+name)};
+
+function prefillFromItem(x){$("newName").value=x.name;$("newCat").value=x.cat;
+ $("newLoc").value=x.location||"";$("newUse").value=x.use||"";
+ $("newPackSize").value=x.packSize||1;
+ $("newPackPrice").value=x.packPrice??(x.price!=null?Math.round(x.price*(x.packSize||1)*100)/100:"");
+ $("newPriceEach").value=x.price??"";$("newLowAt").value=x.lowAt??"";
+ $("newNotes").value=x.notes||""}
+async function lookupPrice(code){ // Open Prices: crowdsourced, USD only, newest first.
+ try{const r=await fetch("https://prices.openfoodfacts.org/api/v1/prices?product_code="+
+   encodeURIComponent(code)+"&currency=USD&order_by=-date&size=5");
+  const j=await r.json();const hit=(j.items||[]).find(p=>p.price>0);
+  return hit?{price:hit.price,date:hit.date}:null}catch(e){return null}}
+async function lookupUPC(code){$("upc").value=code;$("scanMsg").textContent="Looking up "+code+"…";
+ const known=items.find(x=>x.upc&&x.upc===code);
+ if(known){prefillFromItem(known);
+  $("scanMsg").textContent="Already in your inventory as \""+known.name+"\" ("+known.qty+" on hand). "+
+   "Category and last price are filled in. Set the quantity you are adding and tap Add.";
+  return}
+ let found=null;
+ for(const host of["world.openfoodfacts.org","world.openproductsfacts.org","world.openbeautyfacts.org"]){
+  try{const r=await fetch("https://"+host+"/api/v2/product/"+encodeURIComponent(code)+
+    ".json?fields=product_name,brands,quantity");
+   const j=await r.json();const p=j.product;
+   if(p&&(p.product_name||p.brands)){found=p;break}}catch(e){}}
+ if(found){$("newName").value=[found.brands,found.product_name,found.quantity].filter(Boolean).join(" ");
+  $("scanMsg").textContent="Found it. Pick a category, set quantity and price, tap Add."}
+ else $("scanMsg").textContent="Not in the free database. Type the name once; the UPC, category, and price are saved with the item for next time.";
+ const priced=await lookupPrice(code);
+ if(priced&&!$("newPackPrice").value){$("newPackPrice").value=priced.price;
+  $("newPackPrice").dispatchEvent(new Event("input"));
+  $("scanMsg").textContent+=" Suggested price "+money(priced.price)+" from Open Prices"+
+   (priced.date?" ("+priced.date+")":"")+". Check it against your receipt."}
+ else if(!priced)$("scanMsg").textContent+=" No price in the database, so enter what you paid once and it will be remembered for this UPC."}
 $("lookup").onclick=()=>{const c=$("upc").value.trim();if(c)lookupUPC(c)};
 $("scan").onclick=async()=>{
  if(!("BarcodeDetector" in window)){$("scanMsg").textContent="Camera scanning is not supported in this browser. Type the UPC digits instead.";return}
@@ -167,10 +352,13 @@ function download(name,text,type){const a=document.createElement("a");
  a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
 $("exportJson").onclick=()=>download("shelf-life-backup.json",JSON.stringify(items,null,1),"application/json");
 $("exportCsv").onclick=()=>download("shelf-life.csv",
- "name,category,use,qty,price_each,added,archived\n"+items.map(x=>
- [x.name,x.cat,x.use||"",x.qty,x.price||"",x.added,x.archived].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n"),"text/csv");
+ "name,category,location,use,qty,pack_size,pack_price,price_each,added,expires,low_at,upc,notes,archived\n"+items.map(x=>
+ [x.name,x.cat,x.location||"",x.use||"",x.qty,x.packSize||1,x.packPrice??"",x.price||"",x.added,
+  x.expires||"",x.lowAt??"",x.upc||"",x.notes||"",x.archived]
+ .map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n"),"text/csv");
 $("importFile").onchange=e=>{const f=e.target.files[0];if(!f)return;
- f.text().then(t=>{try{const j=JSON.parse(t);if(Array.isArray(j)&&j.length){items=j;save();alert("Imported "+j.length+" items.")}}catch(err){alert("That file did not parse.")}})};
+ f.text().then(t=>{try{const j=JSON.parse(t);if(Array.isArray(j)&&j.length){items=j;
+  items.forEach(x=>registerCat(x.cat));save();alert("Imported "+j.length+" items.")}}catch(err){alert("That file did not parse.")}})};
 $("resetBtn").onclick=()=>{if(confirm("Reset to the starter inventory? Your changes will be lost.")){
  items=SEED.map(x=>({...x,archived:false}));save()}};
 render();

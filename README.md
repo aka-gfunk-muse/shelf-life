@@ -4,11 +4,12 @@ A tiny, local-first kitchen inventory app. One HTML file, no server, no account.
 Your data lives in your browser's local storage on your device.
 
 ## Features
-- Track items by category (meal ingredients, lunch, snacks, sweets, drinks, pantry, household)
-- Multi-packs counted per unit; quantities support tenths for half-open packs
+- Track items by category (meal ingredients, lunch, snacks, sweets, drinks, pantry, medicine, household), and add your own categories when none of those fit
+- Edit any item from the list: name, category, location, use, quantity, pack size, pack price, expiry date, low-stock warning level, date added, UPC, and notes
+- Multi-packs counted per unit, with the pack price divided per unit for you; quantities support tenths for half-open packs
 - Tap a quantity to type an exact number; zero archives the item
-- Camera UPC scanning with free Open Food Facts lookup (typed UPC works too)
-- Stats: value on hand, total tracked spend, category breakdown, days in inventory
+- Camera UPC scanning with free Open Food Facts / Open Products Facts lookup (typed UPC works too), a suggested price from Open Prices when one exists, and price/category memory by UPC so repeat scans fill themselves in
+- Stats: value on hand, total tracked spend, category breakdown, days in inventory, low stock, and items expiring within 30 days
 - Export/import JSON backup, CSV export
 - Installable PWA; works offline after first load
 
