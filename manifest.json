@@ -1,0 +1,9 @@
+{
+ "name": "Shelf Life",
+ "short_name": "Shelf Life",
+ "start_url": ".",
+ "display": "standalone",
+ "background_color": "#101736",
+ "theme_color": "#101736",
+ "icons": []
+}
