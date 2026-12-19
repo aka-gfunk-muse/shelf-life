@@ -100,7 +100,9 @@ nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 <input id="importFile" type="file" accept=".json" style="display:none"></label></div>
 <label style="display:flex;gap:8px;align-items:center;color:#eef;font-size:15px">
 <input id="importMerge" type="checkbox" style="width:auto"> Merge import with current items instead of replacing them</label>
-<p class="meta">Merging keeps items you already added, updates any that match by UPC or name and date, and drops the untouched example items. Everything lives in this browser's local storage. Export a backup now and then; clearing browser data wipes it.</p>
+<label style="display:flex;gap:8px;align-items:center;color:#eef;font-size:15px">
+<input id="importKeep" type="checkbox" style="width:auto"> When merging, keep my current quantities and prices</label>
+<p class="meta">Merging keeps items you already added, updates any that match by UPC or name and date, and drops the untouched example items. Keeping quantities and prices means a merge only fills in category, subcategory, location, use, and notes on matched items, which makes it safe for applying tags after a count. Everything lives in this browser's local storage. Export a backup now and then; clearing browser data wipes it.</p>
 <div class="row"><button id="resetBtn" class="warn">Reset to starter inventory</button></div>
 </div></section>
 
@@ -462,7 +464,9 @@ $("importFile").onchange=e=>{const f=e.target.files[0];if(!f)return;
    let updated=0;
    j.forEach(imp=>{const match=kept.find(x=>(imp.upc&&x.upc===imp.upc)||
      (x.name===imp.name&&x.added===imp.added&&x.cat===imp.cat));
-    if(match){Object.assign(match,imp);updated++}else kept.push(imp)});
+    if(match){if($("importKeep").checked){
+       ["cat","subcat","location","use","notes"].forEach(k=>{if(imp[k])match[k]=imp[k]});
+      }else Object.assign(match,imp);updated++}else kept.push(imp)});
    items=kept;save();
    alert("Merged "+j.length+" imported items ("+updated+" updated in place). "+
     "Your list now has "+items.length+" items, and anything you added by hand is still there.");
