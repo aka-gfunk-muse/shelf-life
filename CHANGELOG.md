@@ -2,7 +2,14 @@
 
 All notable changes to Shelf Life. Versions are shown in the app under Backup.
 
-## 1.8.0 - 2026-12-19
+Versioning note (2026-12-19): releases were originally numbered 1.0.0 to
+1.8.0, which overstated maturity. Shelf Life is pre-release, so the history
+was renumbered to 0.x: minor bumps for features, patch for fixes and
+tooling. 1.0.0 is reserved for the first stable public release. Early bug
+fixes (quantity stepper wrapping, decimal-quantity save) shipped before
+versioning began and are folded into 0.1.0.
+
+## 0.8.0 - 2026-12-19
 - Assets tab for non-consumables (tree, laptop, tools): separate list with
   location, condition, serial number, warranty end, and total value,
   excluded from Inventory, Count, and consumable Stats. Annual check:
@@ -11,44 +18,44 @@ All notable changes to Shelf Life. Versions are shown in the app under Backup.
   scanning still defaults to Consumable. Edit screen gets Move to Assets /
   Move to Consumables. Asset fields round-trip through backup and CSV.
 
-## 1.7.0 - 2026-12-19
+## 0.7.0 - 2026-12-19
 - Count tab: full count or 12-item spot-check (longest-uncounted first),
   tap Same or fix the quantity to check an item off into a collapsed
   Complete section, progress bar, session saved on-device so a count can
   pause and resume, finish summary listing every quantity change.
 - Items carry a stable id and a last-counted date (also in CSV export).
 
-## 1.6.0 - 2026-12-19
+## 0.6.1 - 2026-12-19
 - Test suite in `tests/run-tests.js` (17 tests, no dependencies), run by
   GitHub Actions on every push and pull request.
 - App version shown in the Backup tab; this changelog.
 
-## 1.5.0 - 2026-12-19
+## 0.6.0 - 2026-12-19
 - Share backup and Copy backup buttons for sending inventory to Muse after a
   count; exports are dated JSON files.
 
-## 1.4.0 - 2026-12-19
+## 0.5.0 - 2026-12-19
 - Merge import can keep current quantities and prices while only filling in
   category, subcategory, location, use, and notes.
 
-## 1.3.0 - 2026-12-19
+## 0.4.0 - 2026-12-19
 - Group the list by category or location with collapsible headers showing
   item, unit, and value totals.
 - Sort by name, quantity, value, price, age, or expiry; choices remembered.
 - Optional subcategories, shown as subheaders, searchable, broken out in Stats.
 
-## 1.2.0 - 2026-12-19
+## 0.3.0 - 2026-12-19
 - Cleaner item rows: one quiet detail line, badges only when they matter,
   tap an item to edit it.
 - Merge option for JSON import that keeps hand-added items.
 
-## 1.1.0 - 2026-12-19
+## 0.2.0 - 2026-12-19
 - Custom categories plus a built-in Medicine category.
 - Full item editing: category, subcategory-ready fields, location, quantity,
   pack size and pack price with price-each divided automatically, expiry,
   low-stock warning, date added, UPC, notes, archive, delete.
 - Open Prices suggested-price lookup and UPC memory for price and category.
 
-## 1.0.0 - 2026-12-19
-- First release: local-first inventory PWA with camera UPC scanning,
+## 0.1.0 - 2026-12-19
+- First pre-release: local-first inventory PWA with camera UPC scanning,
   multi-pack per-unit counting, stats, and JSON/CSV backup.
