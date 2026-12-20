@@ -9,6 +9,13 @@ tooling. 1.0.0 is reserved for the first stable public release. Early bug
 fixes (quantity stepper wrapping, decimal-quantity save) shipped before
 versioning began and are folded into 0.1.0.
 
+## 0.8.2 - 2026-12-19
+- All confirmation prompts (delete, reset, replace import, count restart,
+  finish, and cancel, duplicate UPC) now use the in-app Shelf Life dialog
+  with buttons that say what they do, like Delete item / Keep item and
+  Reset inventory / Keep my inventory, instead of browser dialogs titled
+  with the site address and generic OK/Cancel buttons. Fixes #3 and #4.
+
 ## 0.8.1 - 2026-12-19
 - Messages (import results, count summaries, errors) now use an in-app
   Shelf Life dialog instead of browser alerts titled with the site address.

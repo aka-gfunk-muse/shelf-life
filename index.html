@@ -151,10 +151,11 @@ nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 
 <div id="msgModal" class="modal">
 <div>
-<h2 style="margin:0 0 8px">Shelf Life</h2>
+<h2 id="msgTitle" style="margin:0 0 8px">Shelf Life</h2>
 <p id="msgText" style="white-space:pre-line;line-height:1.45"></p>
 <div class="row" style="justify-content:flex-end;margin-top:16px">
-<button id="msgOk">OK</button></div>
+<button id="msgNo" class="alt" style="display:none">Cancel</button>
+<button id="msgYes">OK</button></div>
 </div></div>
 
 <div id="qtyModal" class="modal">
@@ -213,12 +214,25 @@ nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 </div></div>
 
 <script>
-const APP_VERSION="0.8.1";
+const APP_VERSION="0.8.2";
 const SEED=[{"name": "Example: Pasta 16oz", "cat": "Pantry", "use": "Dinner", "qty": 2, "price": 1.25, "added": "2026-01-01", "status": "In stock"}, {"name": "Example: Soda 12pk", "cat": "Drinks", "use": "Drinks", "qty": 12, "price": 0.5, "packSize": 12, "packPrice": 6, "added": "2026-01-01", "status": "In stock"}, {"name": "Example: Cookies", "cat": "Sweets", "use": "Dessert", "qty": 1, "price": 3.49, "added": "2026-01-01", "status": "In stock"}];
 const DEFAULT_CATS=["Meal ingredient","Lunch","Snacks","Sweets","Drinks","Pantry","Medicine","Household"];
 const $=id=>document.getElementById(id);
-function showMsg(msg){$("msgText").textContent=msg;$("msgModal").style.display="flex"}
-$("msgOk").onclick=()=>{$("msgModal").style.display="none"};
+let msgResolve=null;
+function closeMsg(v){$("msgModal").style.display="none";
+ if(msgResolve){const r=msgResolve;msgResolve=null;r(v)}}
+function showMsg(msg){$("msgTitle").textContent="Shelf Life";
+ $("msgText").textContent=msg;$("msgNo").style.display="none";
+ $("msgYes").textContent="OK";$("msgYes").className="";
+ $("msgModal").style.display="flex"}
+function askConfirm(title,msg,yes,no,danger){
+ $("msgTitle").textContent=title;$("msgText").textContent=msg;
+ $("msgNo").textContent=no;$("msgNo").style.display="";
+ $("msgYes").textContent=yes;$("msgYes").className=danger?"warn":"";
+ $("msgModal").style.display="flex";
+ return new Promise(r=>msgResolve=r)}
+$("msgYes").onclick=()=>closeMsg(true);
+$("msgNo").onclick=()=>closeMsg(false);
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},
  set(k,v){try{localStorage.setItem(k,v)}catch(e){}},clear(k){try{localStorage.removeItem(k)}catch(e){}}};
 const ITEMS_KEY="shelf-life-v1",CATS_KEY="shelf-life-cats-v1",PREFS_KEY="shelf-life-prefs-v1";
@@ -318,12 +332,13 @@ function groupHead(label,rows,collapsed){
  <span class="meta">${rows.length} items · ${Math.round(units*10)/10} units · ${money(val)}</span>`;
  return h}
 const today=()=>new Date().toISOString().slice(0,10);
-function startCount(mode){ensureIds();
+async function startCount(mode){ensureIds();
  const active=items.filter(x=>!x.archived&&!x.asset);
  if(!active.length)return showMsg("Nothing active to count yet.");
- if(countSession&&!confirm("A count is already in progress ("+
-   countSession.done.length+" of "+countSession.ids.length+
-   " checked). Start over? Quantities you already fixed stay fixed."))return;
+ if(countSession&&!await askConfirm("Restart count?",
+   "A count is already in progress ("+countSession.done.length+" of "+
+   countSession.ids.length+" checked). Start over? Quantities you already fixed stay fixed.",
+   "Restart count","Keep counting"))return;
  let picked;
  if(mode==="spot"){picked=[...active].sort((a,b)=>
    String(a.lastCounted||"").localeCompare(String(b.lastCounted||""))||
@@ -369,10 +384,11 @@ function renderCount(){const box=$("countList"),doneBox=$("countDoneList");
  $("countDoneCount").textContent="("+done.length+")";
  doneBox.style.display=countDoneOpen?"block":"none";
  $("toggleCountDone").textContent=countDoneOpen?"Collapse":"Expand"}
-function finishCount(){if(!countSession)return;
+async function finishCount(){if(!countSession)return;
  const{todo,done}=countRows();
- if(todo.length&&!confirm(todo.length+" items are still unchecked. "+
-   "Finish anyway? They keep their current quantities."))return;
+ if(todo.length&&!await askConfirm("Finish count?",
+   todo.length+" items are still unchecked. Finish anyway? They keep their current quantities.",
+   "Finish anyway","Keep counting"))return;
  const changed=done.filter(({x})=>countSession.book[x.id]!==x.qty);
  const lines=changed.map(({x})=>"• "+x.name+": "+countSession.book[x.id]+
   " → "+x.qty+(x.qty===0?" (archived)":""));
@@ -384,9 +400,10 @@ function finishCount(){if(!countSession)return;
 $("startFull").onclick=()=>startCount("full");
 $("startSpot").onclick=()=>startCount("spot");
 $("finishCount").onclick=finishCount;
-$("cancelCount").onclick=()=>{if(!countSession)return;
- if(!confirm("Cancel this count? Quantities you already fixed stay fixed; "+
-  "only the checklist goes away."))return;
+$("cancelCount").onclick=async()=>{if(!countSession)return;
+ if(!await askConfirm("Cancel count?",
+  "Quantities you already fixed stay fixed; only the checklist goes away.",
+  "Cancel count","Keep counting",true))return;
  countSession=null;countDoneOpen=false;saveCount();render()};
 $("toggleCountDone").onclick=()=>{countDoneOpen=!countDoneOpen;renderCount()};
 function assetDue(x){return !x.lastVerified||days(x.lastVerified)>=365}
@@ -599,12 +616,14 @@ $("editSave").onclick=()=>{if(!editTarget)return;
    archived:$("editArchived").checked||qty===0});
  }
  $("editModal").style.display="none";save()};
-$("editDelete").onclick=()=>{if(!editTarget)return;
- if(!confirm("Delete "+editTarget.name+" for good? Archiving keeps its spend in the stats; deleting does not."))return;
+$("editDelete").onclick=async()=>{if(!editTarget)return;
+ if(!await askConfirm("Delete item?",
+  "Delete "+editTarget.name+" for good? Archiving keeps its spend in the stats; deleting does not.",
+  "Delete item","Keep item",true))return;
  items=items.filter(x=>x!==editTarget);editTarget=null;
  $("editModal").style.display="none";save()};
 
-$("addBtn").onclick=()=>{const name=$("newName").value.trim();if(!name)return showMsg("Give it a name first.");
+$("addBtn").onclick=async()=>{const name=$("newName").value.trim();if(!name)return showMsg("Give it a name first.");
  const cat=pickedCat("newCat","newCatName");if(!cat)return;
  if(addMode==="asset"){
   const aqty=num($("newAssetQty").value);
@@ -628,8 +647,10 @@ $("addBtn").onclick=()=>{const name=$("newName").value.trim();if(!name)return sh
   notes:$("newNotes").value.trim(),
   added:new Date().toISOString().slice(0,10),archived:false,upc};
  const existing=upc?items.find(x=>x.upc&&x.upc===upc):null;
- if(existing&&confirm("That UPC is already in your inventory as \""+existing.name+"\" ("+existing.qty+" on hand"+
-   (existing.archived?", archived":"")+").\n\nOK adds this quantity to that item and updates its details. Cancel adds it as a separate batch.")){
+ if(existing&&await askConfirm("Already in inventory",
+   "That UPC is already in your inventory as \""+existing.name+"\" ("+existing.qty+" on hand"+
+   (existing.archived?", archived":"")+"). Add this quantity to that item and update its details, or add it as a separate batch?",
+   "Add to existing","Separate batch")){
   const keepAdded=existing.added;
   Object.assign(existing,entry,{qty:Math.round((existing.qty+entry.qty)*10)/10,added:keepAdded,archived:false});
  }else items.unshift(entry);
@@ -708,7 +729,7 @@ $("exportCsv").onclick=()=>download("shelf-life.csv",
   x.expires||"",x.lowAt??"",x.upc||"",x.notes||"",x.archived,x.lastCounted||"",!!x.asset,x.condition||"",x.serial||"",x.warrantyEnd||"",x.lastVerified||""]
  .map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n"),"text/csv");
 $("importFile").onchange=e=>{const f=e.target.files[0];if(!f)return;
- f.text().then(t=>{try{const j=JSON.parse(t);
+ f.text().then(async t=>{try{const j=JSON.parse(t);
   if(!Array.isArray(j)||!j.length)return showMsg("That file has no items in it.");
   j.forEach(x=>registerCat(x.cat));
   if($("importMerge").checked){
@@ -723,12 +744,16 @@ $("importFile").onchange=e=>{const f=e.target.files[0];if(!f)return;
    showMsg("Merged "+j.length+" imported items ("+updated+" updated in place). "+
     "Your list now has "+items.length+" items, and anything you added by hand is still there.");
   }else{
-   if(!confirm("Replace your current "+items.length+" items with the "+j.length+
+   if(!await askConfirm("Replace inventory?",
+     "Replace your current "+items.length+" items with the "+j.length+
      " in this file? Anything only in the app, including scanned items and their prices, will be gone. "+
-     "Tick the merge box first if you want to keep them."))return;
+     "Tick the merge box first if you want to keep them.",
+     "Replace items","Keep current items",true))return;
    items=j;save();showMsg("Imported "+j.length+" items.")}
  }catch(err){showMsg("That file did not parse.")}})};
-$("resetBtn").onclick=()=>{if(confirm("Reset to the starter inventory? Your changes will be lost.")){
+$("resetBtn").onclick=async()=>{if(await askConfirm("Reset inventory?",
+ "Reset to the starter inventory? Your changes will be lost.",
+ "Reset inventory","Keep my inventory",true)){
  items=SEED.map(x=>({...x,archived:false}));save()}};
 $("appVersion").textContent="Shelf Life v"+APP_VERSION;
 render();

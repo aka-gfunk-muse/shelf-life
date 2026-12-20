@@ -16,6 +16,8 @@ assert.deepStrictEqual(used.filter(u => !ids.includes(u)), [], "missing element 
 assert.ok(html.includes("Example: Pasta"), "example seed present");
 assert.ok(!html.includes("Great Value"), "no real inventory in public seed");
 assert.ok(!script.includes("alert("), "no browser alerts; messages use the in-app dialog");
+assert.ok(!script.replaceAll("askConfirm(","").includes("confirm("),
+  "no browser confirms; questions use the in-app dialog");
 assert.ok(html.includes("Things you own that do not get used up. Verify each one once a year."),
   "assets description is short and generic");
 new vm.Script(script); // syntax check
@@ -73,7 +75,13 @@ const assert=globalThis.__assert;
   assert.strictEqual(els.newName.value,"Ibuprofen 200mg");
   assert.strictEqual(els.newCat.value,"First aid");
   assert.strictEqual(String(els.newPackPrice.value),"4.98")});
- const before=items.length;els.newQty.value="2";els.addBtn.onclick();
+ const before=items.length;els.newQty.value="2";
+ const dupP=els.addBtn.onclick();
+ ok("duplicate UPC asks with clear button labels",()=>{
+  assert.strictEqual(els.msgTitle.textContent,"Already in inventory");
+  assert.strictEqual(els.msgYes.textContent,"Add to existing");
+  assert.strictEqual(els.msgNo.textContent,"Separate batch")});
+ els.msgYes.onclick();await dupP;
  ok("duplicate UPC merges instead of duplicating",()=>{
   assert.strictEqual(items.length,before);
   assert.strictEqual(items.find(x=>x.upc==="123456").qty,3)});
@@ -142,7 +150,7 @@ const assert=globalThis.__assert;
   qty:n+1,price:1,added:"2026-12-01",archived:false,
   lastCounted:n<5?"2026-12-01":undefined}));
  items.push({name:"Gone",cat:"Pantry",qty:0,price:1,added:"2026-12-01",archived:true});
- startCount("spot");
+ await startCount("spot");
  ok("spot-check picks 12 longest-uncounted active items",()=>{
   assert.strictEqual(countSession.ids.length,12);
   const names=countRows().todo.map(r=>r.x.name);
@@ -161,7 +169,11 @@ const assert=globalThis.__assert;
   assert.strictEqual(countRows().done.length,1);
   assert.ok(countRows().todo.some(r=>r.x===first))});
  markChecked(first);save();
- finishCount();
+ const finP=finishCount();
+ ok("finishing with unchecked items asks with clear labels",()=>{
+  assert.strictEqual(els.msgYes.textContent,"Finish anyway");
+  assert.strictEqual(els.msgNo.textContent,"Keep counting")});
+ els.msgYes.onclick();await finP;
  ok("finish summarizes changes and clears the session",()=>{
   assert.strictEqual(countSession,null);
   assert.strictEqual(lsData[COUNT_KEY],undefined);
@@ -169,7 +181,7 @@ const assert=globalThis.__assert;
   assert.strictEqual(els.msgModal.style.display,"flex");
   assert.ok(msg.includes("2 checked")&&msg.includes("1 changed"));
   assert.ok(msg.includes(second.name)&&msg.includes("(archived)"))});
- startCount("full");
+ await startCount("full");
  ok("full count covers every active item in category order",()=>{
   assert.strictEqual(countSession.ids.length,14);
   assert.strictEqual(countRows().todo[0].x.cat,"Drinks")});
@@ -201,7 +213,7 @@ const assert=globalThis.__assert;
   assert.ok(!els.statsBox.innerHTML.includes("13.51"));
   assert.ok(els.assetList.children.some(c=>c.innerHTML.includes("Christmas tree")));
   assert.ok(els.assetSummary.textContent.includes("1 assets"))});
- startCount("full");
+ await startCount("full");
  ok("assets stay out of the full count",()=>{
   assert.strictEqual(countSession.ids.length,1);
   assert.strictEqual(countRows().todo[0].x.name,"Pasta")});
@@ -237,6 +249,25 @@ const assert=globalThis.__assert;
   assert.strictEqual(tree.asset,true);
   assert.strictEqual(tree.price,13.51)});
  setAddMode("consumable");
+
+ // Delete and reset confirmations use the in-app dialog with clear labels
+ openEdit(items.findIndex(x=>x.name==="Pasta"));
+ const delP=els.editDelete.onclick();
+ ok("delete asks in-app with clear labels",()=>{
+  assert.strictEqual(els.msgTitle.textContent,"Delete item?");
+  assert.strictEqual(els.msgYes.textContent,"Delete item");
+  assert.strictEqual(els.msgNo.textContent,"Keep item")});
+ els.msgNo.onclick();await delP;
+ ok("keeping the item leaves it in place",()=>
+  assert.ok(items.some(x=>x.name==="Pasta")));
+ const resetP=els.resetBtn.onclick();
+ ok("reset asks in-app with clear labels",()=>{
+  assert.strictEqual(els.msgTitle.textContent,"Reset inventory?");
+  assert.strictEqual(els.msgYes.textContent,"Reset inventory");
+  assert.strictEqual(els.msgNo.textContent,"Keep my inventory")});
+ els.msgNo.onclick();await resetP;
+ ok("keeping inventory leaves items untouched",()=>
+  assert.ok(items.some(x=>x.name==="Pasta")));
 
  // Share and copy backup
  await els.shareJson.onclick();
