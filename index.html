@@ -215,7 +215,7 @@ nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 </div></div>
 
 <script>
-const APP_VERSION="0.9.0";
+const APP_VERSION="0.10.0";
 const SEED=[{"name": "Example: Pasta 16oz", "cat": "Pantry", "use": "Dinner", "qty": 2, "price": 1.25, "added": "2026-01-01", "status": "In stock"}, {"name": "Example: Soda 12pk", "cat": "Drinks", "use": "Drinks", "qty": 12, "price": 0.5, "packSize": 12, "packPrice": 6, "added": "2026-01-01", "status": "In stock"}, {"name": "Example: Cookies", "cat": "Sweets", "use": "Dessert", "qty": 1, "price": 3.49, "added": "2026-01-01", "status": "In stock"}];
 const DEFAULT_CATS=["Meal ingredient","Lunch","Snacks","Sweets","Drinks","Pantry","Medicine","Household"];
 const $=id=>document.getElementById(id);
@@ -250,6 +250,27 @@ function saveCount(){if(countSession)store.set(COUNT_KEY,JSON.stringify(countSes
  else store.clear(COUNT_KEY)}
 function ensureIds(){items.forEach((x,i)=>{if(!x.id)
  x.id="i"+Date.now().toString(36)+"-"+i+"-"+Math.random().toString(36).slice(2,8)})}
+// Purchase ledger: spending is recorded when items are bought, not derived
+// from what is currently on hand, so consuming, archiving, restoring, or
+// correcting a count never changes money already spent.
+function purchaseEvent(x,qty,price,date){
+ return{date:date||x.added||new Date().toISOString().slice(0,10),
+  qty,price,cat:x.cat,subcat:x.subcat||""}}
+function ensurePurchases(x){
+ if(!Array.isArray(x.purchases))
+  x.purchases=(!x.asset&&x.price!=null&&x.qty>0)
+   ?[purchaseEvent(x,x.qty,x.price,x.added)]:[];
+ return x.purchases}
+function recordPurchase(x,qty,price,date){
+ if(qty>0&&price!=null)ensurePurchases(x).push(purchaseEvent(x,qty,price,date))}
+function spentOf(x){return ensurePurchases(x)
+ .reduce((sum,p)=>sum+(p.qty||0)*(p.price||0),0)}
+function mergePurchases(x,imp){
+ const seen=new Set(ensurePurchases(x).map(p=>
+  [p.date,p.qty,p.price,p.cat,p.subcat||""].join("|")));
+ (imp.purchases||[]).forEach(p=>{const k=
+  [p.date,p.qty,p.price,p.cat,p.subcat||""].join("|");
+  if(!seen.has(k)){x.purchases.push(p);seen.add(k)}})}
 let prefs;try{prefs=JSON.parse(store.get(PREFS_KEY))}catch(e){}
 if(!prefs||typeof prefs!=="object")prefs={};
 if(!Array.isArray(prefs.collapsed))prefs.collapsed=[];
@@ -272,7 +293,7 @@ function refreshCatSelects(){const cf=$("catFilter").value,nc=$("newCat").value,
  $("editCat").innerHTML=opts+`<option value="__new">+ New category...</option>`;
  if(cf)$("catFilter").value=cf;if(nc)$("newCat").value=nc;if(ec)$("editCat").value=ec;
  $("subcatList").innerHTML=allSubcats().map(c=>`<option value="${esc(c)}">`).join("")}
-function save(){ensureIds();store.set(ITEMS_KEY,JSON.stringify(items));render()}
+function save(){ensureIds();items.forEach(ensurePurchases);store.set(ITEMS_KEY,JSON.stringify(items));render()}
 const money=n=>"$"+(Math.round(n*100)/100).toFixed(2);
 const days=d=>d?Math.max(0,Math.round((Date.now()-new Date(d+"T12:00"))/864e5)):0;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -471,8 +492,14 @@ function render(){refreshCatSelects();
  $("invSummary").textContent=`${active.length} items · ${Math.round(units*10)/10} units · ${money(val)} on hand`+
   (noPrice?` · ${noPrice} without a price`:"")+" · tap an item to edit it";
  $("archCount").textContent=`(${arch.length})`;
- const byCat={};items.filter(x=>!x.asset).forEach(x=>byCat[x.cat]=(byCat[x.cat]||0)+x.qty*(x.price||0));
- const totalSpend=Object.values(byCat).reduce((a,b)=>a+b,0);
+ const byCat={},bySub={};let totalSpend=0,monthSpend=0;
+ const thisMonth=new Date().toISOString().slice(0,7);
+ items.filter(x=>!x.asset).forEach(x=>ensurePurchases(x).forEach(p=>{
+  const amt=(p.qty||0)*(p.price||0);totalSpend+=amt;
+  if(String(p.date||"").startsWith(thisMonth))monthSpend+=amt;
+  byCat[p.cat]=(byCat[p.cat]||0)+amt;
+  if(p.subcat){bySub[p.cat]=bySub[p.cat]||{};
+   bySub[p.cat][p.subcat]=(bySub[p.cat][p.subcat]||0)+amt}}));
  const oldest=active.length?Math.max(...active.map(x=>days(x.added))):0;
  const avgAge=active.length?active.reduce((s,x)=>s+days(x.added),0)/active.length:0;
  const low=active.filter(x=>x.lowAt!=null&&x.qty<=x.lowAt);
@@ -481,15 +508,15 @@ function render(){refreshCatSelects();
  <div class="stat"><span>Items on hand</span><b>${active.length}</b></div>
  <div class="stat"><span>Units on hand</span><b>${Math.round(units*10)/10}</b></div>
  <div class="stat"><span>Value on hand</span><b>${money(val)}</b></div>
- <div class="stat"><span>Total tracked spend (incl. archived)</span><b>${money(totalSpend)}</b></div>
+ <div class="stat"><span>Total tracked spend</span><b>${money(totalSpend)}</b></div>
+ <div class="stat"><span>Spend this month</span><b>${money(monthSpend)}</b></div>
  <div class="stat"><span>Oldest item</span><b>${oldest} days</b></div>
  <div class="stat"><span>Average days in inventory</span><b>${avgAge.toFixed(1)}</b></div>
  <div class="stat"><span>Low stock</span><b>${low.length?low.map(x=>esc(x.name)).join(", "):"none"}</b></div>
  <div class="stat"><span>Expiring within 30 days</span><b>${soon.length?soon.map(x=>esc(x.name)+" ("+esc(x.expires)+")").join(", "):"none"}</b></div>
  <h2>Spend by category</h2>`+
  Object.keys(byCat).filter(c=>byCat[c]).sort((a,b)=>byCat[b]-byCat[a])
- .map(c=>{const subs={};items.filter(x=>!x.asset&&x.cat===c&&x.subcat)
-   .forEach(x=>subs[x.subcat]=(subs[x.subcat]||0)+x.qty*(x.price||0));
+ .map(c=>{const subs=bySub[c]||{};
   return `<div class="stat"><span>${esc(c)}</span><b>${money(byCat[c])}</b></div>
  <div class="bar"><div style="width:${totalSpend?byCat[c]/totalSpend*100:0}%"></div></div>`+
   Object.keys(subs).sort((a,b)=>subs[b]-subs[a])
@@ -616,10 +643,12 @@ $("editSave").onclick=()=>{if(!editTarget)return;
    notes:$("editNotes").value.trim(),
    archived:$("editArchived").checked||qty===0});
  }
+ if(!editTarget.asset&&!ensurePurchases(editTarget).length)
+  recordPurchase(editTarget,editTarget.qty,editTarget.price,editTarget.added);
  $("editModal").style.display="none";save()};
 $("editDelete").onclick=async()=>{if(!editTarget)return;
  if(!await askConfirm("Delete item?",
-  "Delete "+editTarget.name+" for good? Archiving keeps its spend in the stats; deleting does not.",
+  "Delete "+editTarget.name+" for good? Its purchase history and spend go with it. Archiving keeps both.",
   "Delete item","Keep item",true))return;
  items=items.filter(x=>x!==editTarget);editTarget=null;
  $("editModal").style.display="none";save()};
@@ -646,19 +675,43 @@ $("addBtn").onclick=async()=>{const name=$("newName").value.trim();if(!name)retu
   qty:Math.round(qty*10)/10,...readPricing("newPackSize","newPackPrice","newPriceEach"),
   expires:$("newExpires").value||null,lowAt:num($("newLowAt").value),
   notes:$("newNotes").value.trim(),
-  added:new Date().toISOString().slice(0,10),archived:false,upc};
- const existing=(upc?items.find(x=>x.upc&&x.upc===upc):null)||
+  added:new Date().toISOString().slice(0,10),archived:false,upc,purchases:[]};
+ recordPurchase(entry,entry.qty,entry.price,entry.added);
+ const byUpc=upc?items.find(x=>!x.asset&&x.upc&&x.upc===upc):null;
+ const existing=byUpc||
   items.find(x=>!x.asset&&x.name.trim().toLowerCase()===name.toLowerCase());
  if(existing&&await askConfirm(existing.archived?"Archived item found":"Already in inventory",
-   (upc?"That UPC is":"An item with that name is")+" already in your inventory as \""+existing.name+"\" ("+existing.qty+" on hand"+
+   (byUpc?"That UPC is":"An item with that name is")+" already in your inventory as \""+existing.name+"\" ("+existing.qty+" on hand"+
    (existing.archived?", archived":"")+"). "+
    (existing.archived?"Restore it with this quantity and updated details, or add it as a separate batch?"
     :"Add this quantity to that item and update its details, or add it as a separate batch?"),
    existing.archived?"Restore item":"Add to existing","Separate batch")){
   const wasArchived=existing.archived,keepAdded=existing.added;
-  Object.assign(existing,entry,{qty:Math.round((existing.qty+entry.qty)*10)/10,
+  // Blank form fields mean "no change", not "erase": a quick manual restock
+  // should not wipe the subcategory, location, notes, or pricing on file.
+  // Category only updates on a UPC match, where the form was prefilled from
+  // the item; a name match never saw the old category, so the form default
+  // must not overwrite it. Restoring sets the quantity (archived stock is
+  // gone, even if it was archived with some left) and clears the stale
+  // expiry and last-counted date; an active merge keeps both.
+  const keep=(v,old)=>v===""||v==null?old:v;
+  Object.assign(existing,entry,{
+   name:existing.name,cat:byUpc?entry.cat:existing.cat,
+   subcat:keep(entry.subcat,existing.subcat||""),
+   location:keep(entry.location,existing.location||""),
+   use:keep(entry.use,existing.use||""),
+   notes:keep(entry.notes,existing.notes||""),
+   lowAt:keep(entry.lowAt,existing.lowAt??null),
+   expires:entry.expires||(wasArchived?null:(existing.expires||null)),
+   packSize:entry.price!=null?entry.packSize:(existing.packSize||1),
+   packPrice:keep(entry.packPrice,existing.packPrice??null),
+   price:keep(entry.price,existing.price??null),
+   qty:wasArchived?entry.qty:Math.round((existing.qty+entry.qty)*10)/10,
    added:wasArchived?entry.added:keepAdded,archived:false,
-   upc:entry.upc||existing.upc||""});
+   lastCounted:wasArchived?"":(existing.lastCounted||""),
+   upc:entry.upc||existing.upc||"",purchases:ensurePurchases(existing)});
+  recordPurchase(existing,entry.qty,
+   entry.price!=null?entry.price:existing.price,entry.added);
  }else items.unshift(entry);
  ["newName","newPackPrice","newPriceEach","newUse","newLoc","newSubcat","newNotes","newExpires","newLowAt","upc","newCatName"]
   .forEach(id=>$(id).value="");
@@ -677,7 +730,7 @@ async function lookupPrice(code){ // Open Prices: crowdsourced, USD only, newest
   const j=await r.json();const hit=(j.items||[]).find(p=>p.price>0);
   return hit?{price:hit.price,date:hit.date}:null}catch(e){return null}}
 async function lookupUPC(code){setAddMode("consumable");$("upc").value=code;$("scanMsg").textContent="Looking up "+code+"…";
- const known=items.find(x=>x.upc&&x.upc===code);
+ const known=items.find(x=>!x.asset&&x.upc&&x.upc===code);
  if(known){prefillFromItem(known);
   $("scanMsg").textContent="Already in your inventory as \""+known.name+"\" ("+known.qty+" on hand). "+
    "Category and last price are filled in. Set the quantity you are adding and tap Add.";
@@ -730,22 +783,26 @@ $("copyJson").onclick=async()=>{try{await navigator.clipboard.writeText(backupTe
   catch(err){showMsg("Copy was blocked. Use Export JSON and attach the file instead.")}
   ta.remove()}};
 $("exportCsv").onclick=()=>download("shelf-life.csv",
- "name,category,subcategory,location,use,qty,pack_size,pack_price,price_each,added,expires,low_at,upc,notes,archived,last_counted,asset,condition,serial,warranty_end,last_verified\n"+items.map(x=>
- [x.name,x.cat,x.subcat||"",x.location||"",x.use||"",x.qty,x.packSize||1,x.packPrice??"",x.price||"",x.added,
+ "name,category,subcategory,location,use,qty,pack_size,pack_price,price_each,spent_total,purchases,added,expires,low_at,upc,notes,archived,last_counted,asset,condition,serial,warranty_end,last_verified\n"+items.map(x=>
+ [x.name,x.cat,x.subcat||"",x.location||"",x.use||"",x.qty,x.packSize||1,x.packPrice??"",x.price||"",
+  Math.round(spentOf(x)*100)/100,ensurePurchases(x).length,x.added,
   x.expires||"",x.lowAt??"",x.upc||"",x.notes||"",x.archived,x.lastCounted||"",!!x.asset,x.condition||"",x.serial||"",x.warrantyEnd||"",x.lastVerified||""]
  .map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n"),"text/csv");
 $("importFile").onchange=e=>{const f=e.target.files[0];if(!f)return;
  f.text().then(async t=>{try{const j=JSON.parse(t);
   if(!Array.isArray(j)||!j.length)return showMsg("That file has no items in it.");
-  j.forEach(x=>registerCat(x.cat));
+  j.forEach(x=>{registerCat(x.cat);ensurePurchases(x)});
   if($("importMerge").checked){
    const kept=items.filter(x=>!(x.name.startsWith("Example:")&&!x.upc));
    let updated=0;
    j.forEach(imp=>{const match=kept.find(x=>(imp.upc&&x.upc===imp.upc)||
      (x.name===imp.name&&x.added===imp.added&&x.cat===imp.cat));
-    if(match){if($("importKeep").checked){
-       ["cat","subcat","location","use","notes","asset","condition","serial","warrantyEnd","lastVerified"].forEach(k=>{if(imp[k])match[k]=imp[k]});
-      }else Object.assign(match,imp);updated++}else kept.push(imp)});
+    if(match){const hist=ensurePurchases(match);
+       if($("importKeep").checked){
+        ["cat","subcat","location","use","notes","asset","condition","serial","warrantyEnd","lastVerified"].forEach(k=>{if(imp[k])match[k]=imp[k]});
+       }else Object.assign(match,imp);
+       match.purchases=hist;mergePurchases(match,imp);updated++}
+     else kept.push(imp)});
    items=kept;save();
    showMsg("Merged "+j.length+" imported items ("+updated+" updated in place). "+
     "Your list now has "+items.length+" items, and anything you added by hand is still there.");

@@ -90,9 +90,16 @@ const assert=globalThis.__assert;
   assert.strictEqual(items.length,before);
   assert.strictEqual(items.find(x=>x.upc==="123456").qty,3)});
 
- // Restocking an archived item by name restores it with a fresh date
- items.unshift({name:"Old Soup",cat:"Pantry",qty:0,price:1,added:"2026-01-01",archived:true,upc:""});
- els.upc.value="";els.newName.value="old soup";els.newCat.value="Pantry";
+ // Restocking an archived item by name restores it with a fresh date.
+ // The form is mostly blank (a quick manual restock), so the details on
+ // file must survive; the archived quantity must not inflate the restore.
+ items.unshift({name:"Old Soup",cat:"Pantry",subcat:"Boxed, canned & seasoning",
+  location:"Pantry",use:"Dinner",notes:"low sodium",lowAt:2,
+  expires:"2026-02-01",lastCounted:"2026-01-05",
+  qty:2,price:1,added:"2026-01-01",archived:true,upc:""});
+ els.upc.value="";els.newName.value="old soup";els.newCat.value="Meal ingredient";
+ els.newSubcat.value="";els.newLoc.value="";els.newUse.value="";
+ els.newNotes.value="";els.newExpires.value="";els.newLowAt.value="";
  els.newQty.value="3";els.newPackSize.value="1";
  els.newPackPrice.value="1.50";els.newPriceEach.value="1.50";
  const restoreP=els.addBtn.onclick();
@@ -107,7 +114,32 @@ const assert=globalThis.__assert;
   assert.strictEqual(soups[0].archived,false);
   assert.strictEqual(soups[0].qty,3);
   assert.strictEqual(soups[0].added,today())});
+ ok("restore keeps details on file and clears stale expiry and count date",()=>{
+  const soup=items.find(x=>x.name==="Old Soup");
+  assert.strictEqual(soup.cat,"Pantry");
+  assert.strictEqual(soup.subcat,"Boxed, canned & seasoning");
+  assert.strictEqual(soup.location,"Pantry");
+  assert.strictEqual(soup.use,"Dinner");
+  assert.strictEqual(soup.notes,"low sodium");
+  assert.strictEqual(soup.lowAt,2);
+  assert.strictEqual(soup.price,1.5);
+  assert.strictEqual(soup.expires,null);
+  assert.strictEqual(soup.lastCounted,"")});
  items=items.filter(x=>x.name.toLowerCase()!=="old soup");
+
+ // A consumable whose UPC matches an asset must not merge into the asset
+ items.unshift({name:"Christmas Tree",cat:"Household",asset:true,qty:1,
+  price:19.29,added:"2026-12-19",archived:false,upc:"999"});
+ els.upc.value="999";els.newName.value="Tree-Shaped Snack";
+ els.newCat.value="Snacks";els.newQty.value="2";els.newPackSize.value="1";
+ els.newPackPrice.value="";els.newPriceEach.value="";
+ await els.addBtn.onclick();
+ ok("consumable UPC matching an asset stays a separate consumable",()=>{
+  const tree=items.find(x=>x.name==="Christmas Tree");
+  const snack=items.find(x=>x.name==="Tree-Shaped Snack");
+  assert.strictEqual(tree.qty,1);
+  assert.ok(snack&&!snack.asset&&snack.qty===2)});
+ items=items.filter(x=>!["Christmas Tree","Tree-Shaped Snack"].includes(x.name));
 
  // Grouping, subcategories, sorting, collapsing, search
  items=[
@@ -291,6 +323,35 @@ const assert=globalThis.__assert;
  els.msgNo.onclick();await resetP;
  ok("keeping inventory leaves items untouched",()=>
   assert.ok(items.some(x=>x.name==="Pasta")));
+
+ // Purchase ledger: spend survives consumption, archiving, and restore
+ items=[{name:"Soda",cat:"Drinks",subcat:"Soda",qty:12,price:.5,added:today(),archived:false,upc:""}];
+ save();
+ ok("existing items seed a purchase from quantity and price",()=>{
+  assert.strictEqual(spentOf(items[0]),6);
+  assert.ok(els.statsBox.innerHTML.includes("$6.00"))});
+ items[0].qty=0;items[0].archived=true;save();
+ ok("consuming and archiving does not erase spend",()=>{
+  assert.strictEqual(spentOf(items[0]),6);
+  assert.ok(els.statsBox.innerHTML.includes("Total tracked spend"));
+  assert.ok(els.statsBox.innerHTML.includes("$6.00"))});
+ els.upc.value="";els.newName.value="Soda";els.newCat.value="Drinks";
+ els.newSubcat.value="Soda";els.newQty.value="12";els.newPackSize.value="12";
+ els.newPackPrice.value="7.20";els.newPriceEach.value="0.60";
+ const sodaP=els.addBtn.onclick();els.msgYes.onclick();await sodaP;
+ ok("restoring appends a purchase instead of overwriting spend",()=>{
+  assert.strictEqual(items.length,1);
+  assert.strictEqual(items[0].archived,false);
+  assert.strictEqual(items[0].purchases.length,2);
+  assert.ok(Math.abs(spentOf(items[0])-13.2)<0.001)});
+ // Re-importing the same backup must not double-count purchases
+ els.importMerge.checked=true;els.importKeep.checked=true;
+ els.importFile.files=[{text:async()=>JSON.stringify(items)}];
+ await els.importFile.onchange({target:els.importFile});
+ await new Promise(r=>setTimeout(r,10));
+ ok("merge import does not double-count purchase history",()=>{
+  assert.strictEqual(items[0].purchases.length,2);
+  assert.ok(Math.abs(spentOf(items[0])-13.2)<0.001)});
 
  // Share and copy backup
  await els.shareJson.onclick();

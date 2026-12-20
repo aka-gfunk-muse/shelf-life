@@ -9,6 +9,26 @@ tooling. 1.0.0 is reserved for the first stable public release. Early bug
 fixes (quantity stepper wrapping, decimal-quantity save) shipped before
 versioning began and are folded into 0.1.0.
 
+## 0.10.0 - 2026-12-19
+- Purchase ledger: every add, restock, and restore records a purchase
+  (date, quantity, price each, category, subcategory), and category
+  spending sums that history instead of current quantity times price.
+  Consuming, archiving, restoring, or correcting a count no longer
+  changes money already spent. Stats gains spend this month, CSV gains
+  spent_total and purchase count, merge imports union purchase history
+  without double-counting, and deleting an item warns that its purchase
+  history goes with it. Existing items seed one purchase from current
+  quantity and price on first load.
+
+## 0.9.1 - 2026-12-19
+- Restock/restore fixes: blank form fields no longer erase the subcategory,
+  location, use, notes, low-stock level, or pricing already on file, and a
+  name-matched restock keeps the item's category instead of taking the form
+  default. Restoring an archived item sets the quantity to what was entered
+  (archived stock no longer inflates it) and clears the stale expiry and
+  last-counted date. A consumable whose UPC matches an asset no longer
+  merges into that asset.
+
 ## 0.9.0 - 2026-12-19
 - Restocking an archived item: adding an item whose name matches an
   archived item (even without a UPC) now offers Restore item, which
