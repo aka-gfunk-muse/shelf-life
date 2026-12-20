@@ -25,7 +25,7 @@ class El{constructor(id){this.id=id||"";this.value="";this.style={};this.childre
  focus(){} select(){} click(){if(this.onclick)this.onclick()} remove(){}}
 const els={};${JSON.stringify(ids)}.forEach(id=>els[id]=new El(id));
 els.search.value="";els.catFilter.value="";els.groupBy.value="cat";els.sortBy.value="name";
-const tabBtns=["inv","stats","add","data"].map(t=>{const e=new El();e.dataset.tab=t;return e});
+const tabBtns=["inv","count","stats","assets","add","data"].map(t=>{const e=new El();e.dataset.tab=t;return e});
 globalThis.document={getElementById:id=>els[id],createElement:()=>new El(),body:new El(),
  querySelectorAll:s=>s==="[data-tab]"?tabBtns:s==="[data-group]"?els.list.children.filter(c=>c.dataset.group):[]};
 const lsData={};globalThis.localStorage={getItem:k=>lsData[k]??null,
@@ -170,6 +170,69 @@ const assert=globalThis.__assert;
   assert.strictEqual(countSession.ids.length,14);
   assert.strictEqual(countRows().todo[0].x.cat,"Drinks")});
  countSession=null;saveCount();render();
+
+
+ // Assets: toggle add, exclusion from inventory/count/stats, move, verify
+ items=[{name:"Pasta",cat:"Pantry",qty:2,price:1.25,added:"2026-12-18",archived:false}];
+ setAddMode("asset");
+ ok("asset toggle swaps the form fields",()=>{
+  assert.strictEqual(els.assetFields.style.display,"block");
+  assert.strictEqual(els.consumableFields.style.display,"none");
+  assert.strictEqual(els.addBtn.textContent,"Add to Assets")});
+ els.newName.value="Christmas tree";els.newCat.value="Household";
+ els.newLoc.value="Garage";els.newAssetPrice.value="13.51";els.newAssetQty.value="1";
+ els.newCondition.value="Good";els.newSerial.value="";els.newWarranty.value="";
+ els.addBtn.onclick();
+ ok("adding in asset mode flags the item as an asset",()=>{
+  const tree=items.find(x=>x.name==="Christmas tree");
+  assert.strictEqual(tree.asset,true);
+  assert.strictEqual(tree.price,13.51);
+  assert.strictEqual(tree.condition,"Good");
+  assert.ok(tree.lastVerified)});
+ render();
+ ok("assets stay out of the inventory list and consumable stats",()=>{
+  assert.ok(!els.list.children.some(c=>c.innerHTML.includes("Christmas tree")));
+  assert.ok(els.invSummary.textContent.startsWith("1 items"));
+  assert.ok(els.statsBox.innerHTML.includes("$2.50"));
+  assert.ok(!els.statsBox.innerHTML.includes("13.51"));
+  assert.ok(els.assetList.children.some(c=>c.innerHTML.includes("Christmas tree")));
+  assert.ok(els.assetSummary.textContent.includes("1 assets"))});
+ startCount("full");
+ ok("assets stay out of the full count",()=>{
+  assert.strictEqual(countSession.ids.length,1);
+  assert.strictEqual(countRows().todo[0].x.name,"Pasta")});
+ countSession=null;saveCount();
+ const treeIdx=items.findIndex(x=>x.name==="Christmas tree");
+ items[treeIdx].lastVerified="2025-01-01";render();
+ ok("asset not verified in a year is due for the annual check",()=>{
+  assert.ok(els.assetList.children.some(c=>c.innerHTML.includes("annual check due")));
+  assert.ok(els.assetSummary.textContent.includes("1 due"))});
+ items[treeIdx].lastVerified=today();save();
+ ok("verifying stamps today and clears the due badge",()=>{
+  assert.strictEqual(items[treeIdx].lastVerified,today());
+  assert.ok(!els.assetList.children.some(c=>c.innerHTML.includes("annual check due")))});
+ // Move an existing consumable to Assets and back through the edit screen
+ const pastaIdx=items.findIndex(x=>x.name==="Pasta");openEdit(pastaIdx);
+ assert.strictEqual(els.editMove.textContent,"Move to Assets");
+ els.editMove.onclick();
+ ok("move button swaps the edit form to asset fields",()=>{
+  assert.strictEqual(els.editAssetFields.style.display,"block");
+  assert.strictEqual(els.editConsumableFields.style.display,"none");
+  assert.strictEqual(els.editMove.textContent,"Move to Consumables")});
+ els.editSave.onclick();
+ ok("saving after Move to Assets flags the item",()=>{
+  assert.strictEqual(items[pastaIdx].asset,true);
+  assert.ok(!els.list.children.some(c=>c.innerHTML.includes("Pasta")))});
+ openEdit(pastaIdx);els.editMove.onclick();els.editSave.onclick();
+ ok("moving back to consumables restores it to inventory",()=>{
+  assert.strictEqual(items[pastaIdx].asset,false);
+  assert.ok(els.list.children.some(c=>c.innerHTML.includes("Pasta")))});
+ ok("backup JSON round-trips asset items",()=>{
+  const parsed=JSON.parse(backupText());
+  const tree=parsed.find(x=>x.name==="Christmas tree");
+  assert.strictEqual(tree.asset,true);
+  assert.strictEqual(tree.price,13.51)});
+ setAddMode("consumable");
 
  // Share and copy backup
  await els.shareJson.onclick();

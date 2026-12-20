@@ -9,6 +9,7 @@ Your data lives in your browser's local storage on your device.
 - Multi-packs counted per unit, with the pack price divided per unit for you; quantities support tenths for half-open packs
 - Tap a quantity to type an exact number; zero archives the item
 - Camera UPC scanning with free Open Food Facts / Open Products Facts lookup (typed UPC works too), a suggested price from Open Prices when one exists, and price/category memory by UPC so repeat scans fill themselves in
+- Assets tab for non-consumables (Christmas tree, laptop, tools): kept out of the weekly counts and consumable stats, with location, condition, serial number, warranty end, total value, and a once-a-year verify check. Add one with the Consumable / Asset toggle on the Add form, or move an existing item from its edit screen
 - Count tab for shelf walks: full count or a rotating 12-item spot-check, check items off as you verify them, progress saved if you pause
 - Stats: value on hand, total tracked spend, category breakdown, days in inventory, low stock, and items expiring within 30 days
 - Clean item rows with one detail line; tap an item to edit it

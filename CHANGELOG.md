@@ -2,6 +2,15 @@
 
 All notable changes to Shelf Life. Versions are shown in the app under Backup.
 
+## 1.8.0 - 2026-12-19
+- Assets tab for non-consumables (tree, laptop, tools): separate list with
+  location, condition, serial number, warranty end, and total value,
+  excluded from Inventory, Count, and consumable Stats. Annual check:
+  each asset carries a last-verified date and flags when a year passes.
+- Add form gets one Consumable / Asset toggle that swaps the field set;
+  scanning still defaults to Consumable. Edit screen gets Move to Assets /
+  Move to Consumables. Asset fields round-trip through backup and CSV.
+
 ## 1.7.0 - 2026-12-19
 - Count tab: full count or 12-item spot-check (longest-uncounted first),
   tap Same or fix the quantity to check an item off into a collapsed
