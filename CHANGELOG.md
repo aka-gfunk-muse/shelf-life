@@ -9,6 +9,12 @@ tooling. 1.0.0 is reserved for the first stable public release. Early bug
 fixes (quantity stepper wrapping, decimal-quantity save) shipped before
 versioning began and are folded into 0.1.0.
 
+## 0.8.1 - 2026-12-19
+- Messages (import results, count summaries, errors) now use an in-app
+  Shelf Life dialog instead of browser alerts titled with the site address.
+  Fixes #1.
+- Assets tab description shortened to one generic line. Fixes #2.
+
 ## 0.8.0 - 2026-12-19
 - Assets tab for non-consumables (tree, laptop, tools): separate list with
   location, condition, serial number, warranty end, and total value,

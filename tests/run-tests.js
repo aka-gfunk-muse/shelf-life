@@ -15,6 +15,9 @@ const used = [...new Set([...script.matchAll(/\$\("([^"]+)"\)/g)].map(m => m[1])
 assert.deepStrictEqual(used.filter(u => !ids.includes(u)), [], "missing element ids");
 assert.ok(html.includes("Example: Pasta"), "example seed present");
 assert.ok(!html.includes("Great Value"), "no real inventory in public seed");
+assert.ok(!script.includes("alert("), "no browser alerts; messages use the in-app dialog");
+assert.ok(html.includes("Things you own that do not get used up. Verify each one once a year."),
+  "assets description is short and generic");
 new vm.Script(script); // syntax check
 
 const stub = `
@@ -158,11 +161,12 @@ const assert=globalThis.__assert;
   assert.strictEqual(countRows().done.length,1);
   assert.ok(countRows().todo.some(r=>r.x===first))});
  markChecked(first);save();
- const alertsBefore=alerts.length;finishCount();
+ finishCount();
  ok("finish summarizes changes and clears the session",()=>{
   assert.strictEqual(countSession,null);
   assert.strictEqual(lsData[COUNT_KEY],undefined);
-  const msg=alerts[alertsBefore];
+  const msg=els.msgText.textContent;
+  assert.strictEqual(els.msgModal.style.display,"flex");
   assert.ok(msg.includes("2 checked")&&msg.includes("1 changed"));
   assert.ok(msg.includes(second.name)&&msg.includes("(archived)"))});
  startCount("full");

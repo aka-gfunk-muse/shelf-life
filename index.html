@@ -81,7 +81,7 @@ nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 
 <section id="tab-assets" style="display:none"><div class="card">
 <h2>Assets</h2>
-<p class="meta">The store-assets list: things you own that do not get used up, like the Christmas tree, laptop, and tools. They stay out of the weekly counts and consumable stats. Once a year, walk the list, confirm you still have each one, and tap Verify.</p>
+<p class="meta">Things you own that do not get used up. Verify each one once a year.</p>
 <p class="meta" id="assetSummary"></p><div id="assetList"></div>
 </div></section>
 
@@ -149,6 +149,14 @@ nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 <p class="meta" id="appVersion"></p>
 </div></section>
 
+<div id="msgModal" class="modal">
+<div>
+<h2 style="margin:0 0 8px">Shelf Life</h2>
+<p id="msgText" style="white-space:pre-line;line-height:1.45"></p>
+<div class="row" style="justify-content:flex-end;margin-top:16px">
+<button id="msgOk">OK</button></div>
+</div></div>
+
 <div id="qtyModal" class="modal">
 <div>
 <h2 id="qtyTitle" style="margin:0 0 4px"></h2>
@@ -205,10 +213,12 @@ nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 </div></div>
 
 <script>
-const APP_VERSION="0.8.0";
+const APP_VERSION="0.8.1";
 const SEED=[{"name": "Example: Pasta 16oz", "cat": "Pantry", "use": "Dinner", "qty": 2, "price": 1.25, "added": "2026-01-01", "status": "In stock"}, {"name": "Example: Soda 12pk", "cat": "Drinks", "use": "Drinks", "qty": 12, "price": 0.5, "packSize": 12, "packPrice": 6, "added": "2026-01-01", "status": "In stock"}, {"name": "Example: Cookies", "cat": "Sweets", "use": "Dessert", "qty": 1, "price": 3.49, "added": "2026-01-01", "status": "In stock"}];
 const DEFAULT_CATS=["Meal ingredient","Lunch","Snacks","Sweets","Drinks","Pantry","Medicine","Household"];
 const $=id=>document.getElementById(id);
+function showMsg(msg){$("msgText").textContent=msg;$("msgModal").style.display="flex"}
+$("msgOk").onclick=()=>{$("msgModal").style.display="none"};
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},
  set(k,v){try{localStorage.setItem(k,v)}catch(e){}},clear(k){try{localStorage.removeItem(k)}catch(e){}}};
 const ITEMS_KEY="shelf-life-v1",CATS_KEY="shelf-life-cats-v1",PREFS_KEY="shelf-life-prefs-v1";
@@ -310,7 +320,7 @@ function groupHead(label,rows,collapsed){
 const today=()=>new Date().toISOString().slice(0,10);
 function startCount(mode){ensureIds();
  const active=items.filter(x=>!x.archived&&!x.asset);
- if(!active.length)return alert("Nothing active to count yet.");
+ if(!active.length)return showMsg("Nothing active to count yet.");
  if(countSession&&!confirm("A count is already in progress ("+
    countSession.done.length+" of "+countSession.ids.length+
    " checked). Start over? Quantities you already fixed stay fixed."))return;
@@ -370,7 +380,7 @@ function finishCount(){if(!countSession)return;
   (done.length-changed.length)+" already right, "+changed.length+" changed."+
   (lines.length?"\n\n"+lines.join("\n"):"")+
   "\n\nSend the updated inventory from Backup, Share backup or Copy backup.";
- countSession=null;countDoneOpen=false;saveCount();save();alert(summary)}
+ countSession=null;countDoneOpen=false;saveCount();save();showMsg(summary)}
 $("startFull").onclick=()=>startCount("full");
 $("startSpot").onclick=()=>startCount("spot");
 $("finishCount").onclick=finishCount;
@@ -490,7 +500,7 @@ function render(){refreshCatSelects();
 let qtyTarget=null;
 $("qtyCancel").onclick=()=>$("qtyModal").style.display="none";
 $("qtySave").onclick=()=>{const n=parseFloat($("qtyInput").value);
- if(!qtyTarget||isNaN(n)||n<0)return alert("That is not a number I can use.");
+ if(!qtyTarget||isNaN(n)||n<0)return showMsg("That is not a number I can use.");
  qtyTarget.qty=Math.round(n*10)/10;qtyTarget.archived=qtyTarget.qty===0;
  markChecked(qtyTarget);
  $("qtyModal").style.display="none";save()};
@@ -508,7 +518,7 @@ function wireCatPicker(selId,inputId){$(selId).onchange=()=>{
 wireCatPicker("newCat","newCatName");wireCatPicker("editCat","editCatName");
 function pickedCat(selId,inputId){if($(selId).value!=="__new")return $(selId).value;
  const name=$(inputId).value.trim();
- if(!name){alert("Type a name for the new category, or pick an existing one.");return null}
+ if(!name){showMsg("Type a name for the new category, or pick an existing one.");return null}
  return registerCat(name)}
 
 // Pack price and price each keep each other in sync. Changing pack size keeps
@@ -567,10 +577,10 @@ function openEdit(i){editTarget=items[i];const x=editTarget;refreshCatSelects();
  $("editModal").style.display="flex"}
 $("editCancel").onclick=()=>$("editModal").style.display="none";
 $("editSave").onclick=()=>{if(!editTarget)return;
- const name=$("editName").value.trim();if(!name)return alert("Give it a name first.");
+ const name=$("editName").value.trim();if(!name)return showMsg("Give it a name first.");
  const cat=pickedCat("editCat","editCatName");if(!cat)return;
  const qty=num($(editAssetMode?"editAssetQty":"editQty").value);
- if(qty==null||qty<0)return alert("Quantity needs to be a number, zero or more.");
+ if(qty==null||qty<0)return showMsg("Quantity needs to be a number, zero or more.");
  if(editAssetMode){const price=num($("editAssetPrice").value);
   Object.assign(editTarget,{name,cat,subcat:$("editSubcat").value.trim(),location:$("editLoc").value.trim(),
    asset:true,qty:Math.round(qty),price,packSize:1,packPrice:price,
@@ -594,11 +604,11 @@ $("editDelete").onclick=()=>{if(!editTarget)return;
  items=items.filter(x=>x!==editTarget);editTarget=null;
  $("editModal").style.display="none";save()};
 
-$("addBtn").onclick=()=>{const name=$("newName").value.trim();if(!name)return alert("Give it a name first.");
+$("addBtn").onclick=()=>{const name=$("newName").value.trim();if(!name)return showMsg("Give it a name first.");
  const cat=pickedCat("newCat","newCatName");if(!cat)return;
  if(addMode==="asset"){
   const aqty=num($("newAssetQty").value);
-  if(aqty==null||aqty<=0)return alert("Quantity needs to be more than zero.");
+  if(aqty==null||aqty<=0)return showMsg("Quantity needs to be more than zero.");
   const price=num($("newAssetPrice").value);
   items.unshift({name,cat,subcat:$("newSubcat").value.trim(),location:$("newLoc").value.trim(),
    asset:true,qty:Math.round(aqty),price,packSize:1,packPrice:price,
@@ -609,8 +619,8 @@ $("addBtn").onclick=()=>{const name=$("newName").value.trim();if(!name)return al
   ["newName","newAssetPrice","newSerial","newWarranty","newLoc","newSubcat","newNotes","upc","newCatName"]
    .forEach(id=>$(id).value="");
   $("newAssetQty").value=1;$("newCatName").style.display="none";
-  $("scanMsg").textContent="";save();alert("Added "+name+" to Assets");return}
- const qty=num($("newQty").value);if(qty==null||qty<=0)return alert("Quantity needs to be more than zero.");
+  $("scanMsg").textContent="";save();showMsg("Added "+name+" to Assets");return}
+ const qty=num($("newQty").value);if(qty==null||qty<=0)return showMsg("Quantity needs to be more than zero.");
  const upc=$("upc").value.trim();
  const entry={name,cat,subcat:$("newSubcat").value.trim(),location:$("newLoc").value.trim(),use:$("newUse").value.trim(),
   qty:Math.round(qty*10)/10,...readPricing("newPackSize","newPackPrice","newPriceEach"),
@@ -626,7 +636,7 @@ $("addBtn").onclick=()=>{const name=$("newName").value.trim();if(!name)return al
  ["newName","newPackPrice","newPriceEach","newUse","newLoc","newSubcat","newNotes","newExpires","newLowAt","upc","newCatName"]
   .forEach(id=>$(id).value="");
  $("newQty").value=1;$("newPackSize").value=1;$("newCatName").style.display="none";
- $("scanMsg").textContent="";save();alert("Added "+name)};
+ $("scanMsg").textContent="";save();showMsg("Added "+name)};
 
 function prefillFromItem(x){$("newName").value=x.name;$("newCat").value=x.cat;$("newSubcat").value=x.subcat||"";
  $("newLoc").value=x.location||"";$("newUse").value=x.use||"";
@@ -684,13 +694,13 @@ $("shareJson").onclick=async()=>{const file=new File([backupText()],backupName()
    text:"Shelf Life inventory backup, "+items.length+" items"});return}
   catch(e){if(e.name==="AbortError")return}}
  download(backupName(),backupText(),"application/json");
- alert("Sharing is not available here, so the backup downloaded instead. Attach that file in the chat.")};
+ showMsg("Sharing is not available here, so the backup downloaded instead. Attach that file in the chat.")};
 $("copyJson").onclick=async()=>{try{await navigator.clipboard.writeText(backupText());
-  alert("Backup copied. Paste it into the chat with Muse.")}
+  showMsg("Backup copied. Paste it into the chat with Muse.")}
  catch(e){const ta=document.createElement("textarea");ta.value=backupText();
   document.body.appendChild(ta);ta.select();
-  try{document.execCommand("copy");alert("Backup copied. Paste it into the chat with Muse.")}
-  catch(err){alert("Copy was blocked. Use Export JSON and attach the file instead.")}
+  try{document.execCommand("copy");showMsg("Backup copied. Paste it into the chat with Muse.")}
+  catch(err){showMsg("Copy was blocked. Use Export JSON and attach the file instead.")}
   ta.remove()}};
 $("exportCsv").onclick=()=>download("shelf-life.csv",
  "name,category,subcategory,location,use,qty,pack_size,pack_price,price_each,added,expires,low_at,upc,notes,archived,last_counted,asset,condition,serial,warranty_end,last_verified\n"+items.map(x=>
@@ -699,7 +709,7 @@ $("exportCsv").onclick=()=>download("shelf-life.csv",
  .map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n"),"text/csv");
 $("importFile").onchange=e=>{const f=e.target.files[0];if(!f)return;
  f.text().then(t=>{try{const j=JSON.parse(t);
-  if(!Array.isArray(j)||!j.length)return alert("That file has no items in it.");
+  if(!Array.isArray(j)||!j.length)return showMsg("That file has no items in it.");
   j.forEach(x=>registerCat(x.cat));
   if($("importMerge").checked){
    const kept=items.filter(x=>!(x.name.startsWith("Example:")&&!x.upc));
@@ -710,14 +720,14 @@ $("importFile").onchange=e=>{const f=e.target.files[0];if(!f)return;
        ["cat","subcat","location","use","notes","asset","condition","serial","warrantyEnd","lastVerified"].forEach(k=>{if(imp[k])match[k]=imp[k]});
       }else Object.assign(match,imp);updated++}else kept.push(imp)});
    items=kept;save();
-   alert("Merged "+j.length+" imported items ("+updated+" updated in place). "+
+   showMsg("Merged "+j.length+" imported items ("+updated+" updated in place). "+
     "Your list now has "+items.length+" items, and anything you added by hand is still there.");
   }else{
    if(!confirm("Replace your current "+items.length+" items with the "+j.length+
      " in this file? Anything only in the app, including scanned items and their prices, will be gone. "+
      "Tick the merge box first if you want to keep them."))return;
-   items=j;save();alert("Imported "+j.length+" items.")}
- }catch(err){alert("That file did not parse.")}})};
+   items=j;save();showMsg("Imported "+j.length+" items.")}
+ }catch(err){showMsg("That file did not parse.")}})};
 $("resetBtn").onclick=()=>{if(confirm("Reset to the starter inventory? Your changes will be lost.")){
  items=SEED.map(x=>({...x,archived:false}));save()}};
 $("appVersion").textContent="Shelf Life v"+APP_VERSION;
