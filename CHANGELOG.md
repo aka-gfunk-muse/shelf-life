@@ -9,6 +9,11 @@ tooling. 1.0.0 is reserved for the first stable public release. Early bug
 fixes (quantity stepper wrapping, decimal-quantity save) shipped before
 versioning began and are folded into 0.1.0.
 
+## 0.13.1 - 2026-12-20
+- The item edit screen can scan a UPC into its barcode field, for
+  attaching barcodes to imported items that lack them. Saving warns
+  first if that UPC already belongs to a different item.
+
 ## 0.13.0 - 2026-12-20
 - Add during a count: the Count tab gains Scan item and search-or-add.
   Scanning or searching finds the item in hand and opens its quantity

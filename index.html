@@ -183,7 +183,8 @@ nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 <label>Expires / best by<input id="editExpires" type="date"></label>
 <label>Warn when at or below<input id="editLowAt" type="number" step="0.1" min="0" placeholder="optional"></label>
 <label>Date added<input id="editAdded" type="date"></label>
-<label>UPC barcode<input id="editUpc" inputmode="numeric"></label>
+<label>UPC barcode<span class="row"><input id="editUpc" inputmode="numeric" style="flex:1">
+<button id="editScan" class="alt" type="button">Scan</button></span></label>
 </div>
 </div>
 <div id="editAssetFields" style="display:none">
@@ -199,6 +200,7 @@ nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 </div>
 <label>Serial number<input id="editSerial" placeholder="From the label or box"></label>
 </div>
+<video id="editCam" playsinline></video><p class="meta" id="editScanMsg"></p>
 <div id="editHistory" class="meta" style="margin:10px 0"></div>
 <label>Notes<input id="editNotes" placeholder="Store, size, anything worth remembering"></label>
 <label style="display:flex;gap:8px;align-items:center;color:#eef;font-size:15px">
@@ -220,7 +222,7 @@ nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 </div></div>
 
 <script>
-const APP_VERSION="0.13.0";
+const APP_VERSION="0.13.1";
 const SEED=[{"name": "Example: Pasta 16oz", "cat": "Pantry", "use": "Dinner", "qty": 2, "price": 1.25, "added": "2026-01-01", "status": "In stock"}, {"name": "Example: Soda 12pk", "cat": "Drinks", "use": "Drinks", "qty": 12, "price": 0.5, "packSize": 12, "packPrice": 6, "added": "2026-01-01", "status": "In stock"}, {"name": "Example: Cookies", "cat": "Sweets", "use": "Dessert", "qty": 1, "price": 3.49, "added": "2026-01-01", "status": "In stock"}];
 const DEFAULT_CATS=["Meal ingredient","Lunch","Snacks","Sweets","Drinks","Pantry","Medicine","Household"];
 const $=id=>document.getElementById(id);
@@ -705,7 +707,13 @@ function openEdit(i){editTarget=items[i];const x=editTarget;refreshCatSelects();
  setEditMode(!!x.asset);
  $("editModal").style.display="flex"}
 $("editCancel").onclick=()=>$("editModal").style.display="none";
-$("editSave").onclick=()=>{if(!editTarget)return;
+$("editSave").onclick=async()=>{if(!editTarget)return;
+ const editUpcVal=$("editUpc").value.trim();
+ const dupUpc=editUpcVal?items.find(x=>x!==editTarget&&!x.asset&&x.upc===editUpcVal):null;
+ if(dupUpc&&!await askConfirm("UPC already in use",
+  "That UPC already belongs to \""+dupUpc.name+"\". Two items sharing a "+
+  "barcode will confuse future scans. Save anyway?",
+  "Save anyway","Go back",true))return;
  const name=$("editName").value.trim();if(!name)return showMsg("Give it a name first.");
  const cat=pickedCat("editCat","editCatName");if(!cat)return;
  const qty=num($(editAssetMode?"editAssetQty":"editQty").value);
@@ -736,6 +744,28 @@ $("editDelete").onclick=async()=>{if(!editTarget)return;
   "Delete item","Keep item",true))return;
  items=items.filter(x=>x!==editTarget);editTarget=null;
  $("editModal").style.display="none";save()};
+
+$("editScan").onclick=async()=>{
+ try{const stream=await navigator.mediaDevices.getUserMedia(
+   {video:{facingMode:"environment"}});
+  const v=$("editCam");v.srcObject=stream;v.style.display="block";await v.play();
+  if(!("BarcodeDetector" in window))
+   $("editScanMsg").textContent="Loading barcode decoder…";
+  const det=await getDetector();
+  $("editScanMsg").textContent="Point the camera at a barcode…";
+  const tick=async()=>{try{const codes=await det.detect(v);
+    if(codes.length){let code=codes[0].rawValue;
+     if(/^0\d{12}$/.test(code))code=code.slice(1);
+     stream.getTracks().forEach(t=>t.stop());v.style.display="none";
+     $("editUpc").value=code;
+     const dup=items.find(x=>x!==editTarget&&!x.asset&&x.upc===code);
+     $("editScanMsg").textContent=dup
+      ?"Heads up: that UPC already belongs to \""+dup.name+"\"."
+      :"UPC filled in. Tap Save to keep it.";
+     return}}catch(e){}
+   if(v.srcObject)requestAnimationFrame(tick)};tick()}
+ catch(e){$("editScanMsg").textContent=
+  "Camera permission denied or unavailable. Type the UPC instead."}};
 
 $("addBtn").onclick=async()=>{const name=$("newName").value.trim();if(!name)return showMsg("Give it a name first.");
  const cat=pickedCat("newCat","newCatName");if(!cat)return;

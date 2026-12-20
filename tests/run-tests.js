@@ -24,6 +24,8 @@ assert.ok(fs.existsSync(path.join(vendorDir, "LICENSE-zxing-wasm")), "zxing lice
 assert.ok(html.includes("vendor/barcode-detector-ponyfill.js"), "fallback loads vendored ponyfill");
 assert.ok(html.includes("vendor/zxing-reader-wasm.js"), "fallback loads vendored wasm");
 assert.ok(!html.includes("cdn.jsdelivr"), "no CDN decoder");
+assert.ok(html.includes('id="editScan"'), "edit screen has UPC scan button");
+assert.ok(script.includes("UPC already in use"), "duplicate UPC guard on edit save");
 assert.ok(html.includes("✓ Complete"), "count check-off button says Complete");
 assert.ok(!html.includes("✓ Same"), "count check-off button no longer says Same");
 assert.ok(html.includes('countDoneOpen=!countDoneOpen;render()'),
