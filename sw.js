@@ -1,4 +1,4 @@
-const C="shelf-life-v7";
+const C="shelf-life-v8";
 self.addEventListener("install",e=>{self.skipWaiting();
  e.waitUntil(caches.open(C).then(c=>c.addAll([".","index.html","manifest.json"])))});
 self.addEventListener("activate",e=>e.waitUntil(

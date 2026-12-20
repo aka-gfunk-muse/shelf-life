@@ -2,6 +2,13 @@
 
 All notable changes to Shelf Life. Versions are shown in the app under Backup.
 
+## 1.7.0 - 2026-12-19
+- Count tab: full count or 12-item spot-check (longest-uncounted first),
+  tap Same or fix the quantity to check an item off into a collapsed
+  Complete section, progress bar, session saved on-device so a count can
+  pause and resume, finish summary listing every quantity change.
+- Items carry a stable id and a last-counted date (also in CSV export).
+
 ## 1.6.0 - 2026-12-19
 - Test suite in `tests/run-tests.js` (17 tests, no dependencies), run by
   GitHub Actions on every push and pull request.

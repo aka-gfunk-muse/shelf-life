@@ -28,12 +28,14 @@ label input,label select,label textarea{width:100%;margin-top:4px;color:#eef}
 .bar{height:10px;background:#2c3870;border-radius:6px;overflow:hidden}.bar>div{height:100%;background:#3b6fe0}
 video{width:100%;border-radius:12px;display:none}
 nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.doneRow{opacity:.55}
+.stepper button{padding:9px 10px}
 .modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);align-items:center;justify-content:center;z-index:50;padding:12px;box-sizing:border-box}
 .modal>div{background:#18204a;border:1px solid #44519b;border-radius:16px;padding:20px;width:min(92vw,440px);max-height:92vh;overflow-y:auto;box-sizing:border-box}
 </style></head><body>
 <h1>🥫 Shelf Life</h1>
 <nav>
-<button data-tab="inv">Inventory</button><button data-tab="stats" class="alt">Stats</button>
+<button data-tab="inv">Inventory</button><button data-tab="count" class="alt">Count</button><button data-tab="stats" class="alt">Stats</button>
 <button data-tab="add" class="alt">Add / Scan</button><button data-tab="data" class="alt">Backup</button>
 </nav>
 
@@ -60,6 +62,22 @@ nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 <div class="card"><div class="row"><b>Archived (used up)</b><span id="archCount" class="meta"></span>
 <button id="toggleArch" class="alt">Expand</button></div><div id="archList" style="display:none"></div></div>
 </section>
+
+<section id="tab-count" style="display:none"><div class="card">
+<h2>Count</h2>
+<p class="meta" id="countIntro">Walk the shelves with this list. Tap Same when the quantity is right, or fix the quantity with the stepper or by tapping the number; either way the item checks itself off and moves to Complete. Progress is saved on this device, so you can close the app mid-count and pick it back up. A spot-check picks the 12 items that have gone longest without being counted.</p>
+<div class="row"><button id="startFull">Start full count</button>
+<button id="startSpot" class="alt">Spot-check 12</button></div>
+<p class="meta" id="countSummary"></p>
+<div class="bar" id="countBarWrap" style="display:none"><div id="countBar" style="width:0%"></div></div>
+<div id="countList"></div>
+<div class="row" id="countDoneWrap" style="display:none;margin-top:14px"><b>Complete</b>
+<span id="countDoneCount" class="meta"></span><button id="toggleCountDone" class="alt">Expand</button></div>
+<div id="countDoneList" style="display:none"></div>
+<div class="row" id="countActions" style="display:none;margin-top:14px">
+<button id="finishCount">Finish count</button>
+<button id="cancelCount" class="warn">Cancel count</button></div>
+</div></section>
 
 <section id="tab-stats" style="display:none"><div class="card" id="statsBox"></div></section>
 
@@ -149,7 +167,7 @@ nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 </div></div>
 
 <script>
-const APP_VERSION="1.6.0";
+const APP_VERSION="1.7.0";
 const SEED=[{"name": "Example: Pasta 16oz", "cat": "Pantry", "use": "Dinner", "qty": 2, "price": 1.25, "added": "2026-01-01", "status": "In stock"}, {"name": "Example: Soda 12pk", "cat": "Drinks", "use": "Drinks", "qty": 12, "price": 0.5, "packSize": 12, "packPrice": 6, "added": "2026-01-01", "status": "In stock"}, {"name": "Example: Cookies", "cat": "Sweets", "use": "Dessert", "qty": 1, "price": 3.49, "added": "2026-01-01", "status": "In stock"}];
 const DEFAULT_CATS=["Meal ingredient","Lunch","Snacks","Sweets","Drinks","Pantry","Medicine","Household"];
 const $=id=>document.getElementById(id);
@@ -161,6 +179,14 @@ if(!Array.isArray(items)||!items.length)items=SEED.map(x=>({...x,archived:false}
 let customCats;try{customCats=JSON.parse(store.get(CATS_KEY))}catch(e){}
 if(!Array.isArray(customCats))customCats=[];
 function saveCats(){store.set(CATS_KEY,JSON.stringify(customCats))}
+const COUNT_KEY=ITEMS_KEY+"-count";
+let countSession;try{countSession=JSON.parse(store.get(COUNT_KEY))}catch(e){}
+if(!countSession||!Array.isArray(countSession.ids))countSession=null;
+let countDoneOpen=false;
+function saveCount(){if(countSession)store.set(COUNT_KEY,JSON.stringify(countSession));
+ else store.clear(COUNT_KEY)}
+function ensureIds(){items.forEach((x,i)=>{if(!x.id)
+ x.id="i"+Date.now().toString(36)+"-"+i+"-"+Math.random().toString(36).slice(2,8)})}
 let prefs;try{prefs=JSON.parse(store.get(PREFS_KEY))}catch(e){}
 if(!prefs||typeof prefs!=="object")prefs={};
 if(!Array.isArray(prefs.collapsed))prefs.collapsed=[];
@@ -183,14 +209,14 @@ function refreshCatSelects(){const cf=$("catFilter").value,nc=$("newCat").value,
  $("editCat").innerHTML=opts+`<option value="__new">+ New category...</option>`;
  if(cf)$("catFilter").value=cf;if(nc)$("newCat").value=nc;if(ec)$("editCat").value=ec;
  $("subcatList").innerHTML=allSubcats().map(c=>`<option value="${esc(c)}">`).join("")}
-function save(){store.set(ITEMS_KEY,JSON.stringify(items));render()}
+function save(){ensureIds();store.set(ITEMS_KEY,JSON.stringify(items));render()}
 const money=n=>"$"+(Math.round(n*100)/100).toFixed(2);
 const days=d=>d?Math.max(0,Math.round((Date.now()-new Date(d+"T12:00"))/864e5)):0;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const num=v=>{const n=parseFloat(v);return isNaN(n)?null:n};
 
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{
- ["inv","stats","add","data"].forEach(t=>$("tab-"+t).style.display=t===b.dataset.tab?"block":"none");
+ ["inv","count","stats","add","data"].forEach(t=>$("tab-"+t).style.display=t===b.dataset.tab?"block":"none");
  document.querySelectorAll("[data-tab]").forEach(x=>x.className=x===b?"":"alt");render()});
 
 function badges(x){if(x.archived)return "";let out="";
@@ -201,7 +227,7 @@ function badges(x){if(x.archived)return "";let out="";
  const age=days(x.added);
  if(age>=30)out+=`<span class="badge age">${age}d old</span>`;
  return out}
-function itemRow(x,i){
+function itemRow(x,i,opts){opts=opts||{};
  const d=document.createElement("div");d.className="item";
  // One quiet line under the name: category, where it lives (or what it is for),
  // price each, and pack size when it is a multi-pack. Everything else lives
@@ -217,9 +243,12 @@ function itemRow(x,i){
  <div class="itemName">${esc(x.name)}${badges(x)}</div>
  <div class="meta">${meta}</div></div>
  <div class="stepper">
+ ${opts.count&&!opts.done?`<button data-check="${i}">✓ Same</button>`:""}
+ ${opts.done?`<button class="alt" data-uncheck="${i}">Undo</button>`:""}
  <button class="alt" data-d="-1" data-i="${i}">−</button>
  <button class="alt qty" data-qty="${i}">${x.qty}</button>
  <button class="alt" data-d="1" data-i="${i}">+</button></div>`;
+ if(opts.done)d.className="item doneRow";
  return d}
 
 const byName=(a,b)=>a.x.name.localeCompare(b.x.name);
@@ -240,6 +269,78 @@ function groupHead(label,rows,collapsed){
  h.innerHTML=`<span>${collapsed?"▸":"▾"} ${esc(label)}</span>
  <span class="meta">${rows.length} items · ${Math.round(units*10)/10} units · ${money(val)}</span>`;
  return h}
+const today=()=>new Date().toISOString().slice(0,10);
+function startCount(mode){ensureIds();
+ const active=items.filter(x=>!x.archived);
+ if(!active.length)return alert("Nothing active to count yet.");
+ if(countSession&&!confirm("A count is already in progress ("+
+   countSession.done.length+" of "+countSession.ids.length+
+   " checked). Start over? Quantities you already fixed stay fixed."))return;
+ let picked;
+ if(mode==="spot"){picked=[...active].sort((a,b)=>
+   String(a.lastCounted||"").localeCompare(String(b.lastCounted||""))||
+   String(a.added||"").localeCompare(String(b.added||""))||
+   a.name.localeCompare(b.name)).slice(0,12)}
+ else{const order=allCats();picked=[...active].sort((a,b)=>
+   order.indexOf(a.cat)-order.indexOf(b.cat)||
+   String(a.subcat||"").localeCompare(String(b.subcat||""))||
+   a.name.localeCompare(b.name))}
+ countSession={mode,started:today(),ids:picked.map(x=>x.id),
+  book:Object.fromEntries(picked.map(x=>[x.id,x.qty])),done:[]};
+ countDoneOpen=false;saveCount();save()}
+function markChecked(x){if(!countSession||!x.id)return;
+ if(!countSession.ids.includes(x.id))return;
+ if(!countSession.done.includes(x.id))countSession.done.push(x.id);
+ x.lastCounted=today();saveCount()}
+function uncheck(x){if(!countSession||!x.id)return;
+ countSession.done=countSession.done.filter(id=>id!==x.id);saveCount()}
+function countRows(){if(!countSession)return{todo:[],done:[]};
+ const byId=new Map(items.map((x,i)=>[x.id,{x,i}]));
+ const rows=countSession.ids.map(id=>byId.get(id)).filter(Boolean);
+ return{todo:rows.filter(r=>!countSession.done.includes(r.x.id)),
+  done:rows.filter(r=>countSession.done.includes(r.x.id))}}
+function renderCount(){const box=$("countList"),doneBox=$("countDoneList");
+ box.innerHTML="";doneBox.innerHTML="";
+ const on=!!countSession;
+ $("countBarWrap").style.display=on?"block":"none";
+ $("countDoneWrap").style.display=on?"flex":"none";
+ $("countActions").style.display=on?"flex":"none";
+ $("startFull").textContent=on?"Restart full count":"Start full count";
+ if(!on){$("countSummary").textContent="";doneBox.style.display="none";return}
+ const{todo,done}=countRows(),total=todo.length+done.length;
+ $("countSummary").textContent=(countSession.mode==="spot"?"Spot-check":"Full count")+
+  " started "+countSession.started+" · "+done.length+" of "+total+" checked"+
+  (todo.length?" · "+todo.length+" to go":" · all checked, tap Finish count");
+ $("countBar").style.width=(total?done.length/total*100:0)+"%";
+ let lastGroup=null;
+ todo.forEach(({x,i})=>{const g=x.cat+(x.subcat?" · "+x.subcat:"");
+  if(g!==lastGroup){lastGroup=g;const h=document.createElement("div");
+   h.className="subHead";h.textContent=g;box.appendChild(h)}
+  box.appendChild(itemRow(x,i,{count:true}))});
+ done.forEach(({x,i})=>doneBox.appendChild(itemRow(x,i,{count:true,done:true})));
+ $("countDoneCount").textContent="("+done.length+")";
+ doneBox.style.display=countDoneOpen?"block":"none";
+ $("toggleCountDone").textContent=countDoneOpen?"Collapse":"Expand"}
+function finishCount(){if(!countSession)return;
+ const{todo,done}=countRows();
+ if(todo.length&&!confirm(todo.length+" items are still unchecked. "+
+   "Finish anyway? They keep their current quantities."))return;
+ const changed=done.filter(({x})=>countSession.book[x.id]!==x.qty);
+ const lines=changed.map(({x})=>"• "+x.name+": "+countSession.book[x.id]+
+  " → "+x.qty+(x.qty===0?" (archived)":""));
+ const summary="Count finished: "+done.length+" checked, "+
+  (done.length-changed.length)+" already right, "+changed.length+" changed."+
+  (lines.length?"\n\n"+lines.join("\n"):"")+
+  "\n\nSend the updated inventory from Backup, Share backup or Copy backup.";
+ countSession=null;countDoneOpen=false;saveCount();save();alert(summary)}
+$("startFull").onclick=()=>startCount("full");
+$("startSpot").onclick=()=>startCount("spot");
+$("finishCount").onclick=finishCount;
+$("cancelCount").onclick=()=>{if(!countSession)return;
+ if(!confirm("Cancel this count? Quantities you already fixed stay fixed; "+
+  "only the checklist goes away."))return;
+ countSession=null;countDoneOpen=false;saveCount();render()};
+$("toggleCountDone").onclick=()=>{countDoneOpen=!countDoneOpen;renderCount()};
 function render(){refreshCatSelects();
  if(prefs.groupBy!=null)$("groupBy").value=prefs.groupBy;
  if(prefs.sortBy)$("sortBy").value=prefs.sortBy;
@@ -303,8 +404,14 @@ function render(){refreshCatSelects();
  <div class="bar"><div style="width:${totalSpend?byCat[c]/totalSpend*100:0}%"></div></div>`+
   Object.keys(subs).sort((a,b)=>subs[b]-subs[a])
    .map(sc=>`<div class="stat"><span style="padding-left:16px;color:#aab4e8">${esc(sc)}</span><span>${money(subs[sc])}</span></div>`).join("")}).join("");
+ renderCount();
+ document.querySelectorAll("[data-check]").forEach(b=>b.onclick=()=>{
+  markChecked(items[+b.dataset.check]);save()});
+ document.querySelectorAll("[data-uncheck]").forEach(b=>b.onclick=()=>{
+  uncheck(items[+b.dataset.uncheck]);render()});
  document.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{const x=items[+b.dataset.i];
-  x.qty=Math.round(Math.max(0,x.qty+ +b.dataset.d)*10)/10;if(x.qty===0)x.archived=true;save()});
+  x.qty=Math.round(Math.max(0,x.qty+ +b.dataset.d)*10)/10;if(x.qty===0)x.archived=true;
+  markChecked(x);save()});
  document.querySelectorAll("[data-qty]").forEach(b=>b.onclick=()=>{qtyTarget=items[+b.dataset.qty];
   $("qtyTitle").textContent=qtyTarget.name;$("qtyInput").value=qtyTarget.qty;
   $("qtyModal").style.display="flex";setTimeout(()=>{$("qtyInput").focus();$("qtyInput").select()},50)});
@@ -320,6 +427,7 @@ $("qtyCancel").onclick=()=>$("qtyModal").style.display="none";
 $("qtySave").onclick=()=>{const n=parseFloat($("qtyInput").value);
  if(!qtyTarget||isNaN(n)||n<0)return alert("That is not a number I can use.");
  qtyTarget.qty=Math.round(n*10)/10;qtyTarget.archived=qtyTarget.qty===0;
+ markChecked(qtyTarget);
  $("qtyModal").style.display="none";save()};
 $("qtyInput").addEventListener("keydown",e=>{if(e.key==="Enter")$("qtySave").click()});
 $("search").oninput=render;$("catFilter").onchange=render;
@@ -471,9 +579,9 @@ $("copyJson").onclick=async()=>{try{await navigator.clipboard.writeText(backupTe
   catch(err){alert("Copy was blocked. Use Export JSON and attach the file instead.")}
   ta.remove()}};
 $("exportCsv").onclick=()=>download("shelf-life.csv",
- "name,category,subcategory,location,use,qty,pack_size,pack_price,price_each,added,expires,low_at,upc,notes,archived\n"+items.map(x=>
+ "name,category,subcategory,location,use,qty,pack_size,pack_price,price_each,added,expires,low_at,upc,notes,archived,last_counted\n"+items.map(x=>
  [x.name,x.cat,x.subcat||"",x.location||"",x.use||"",x.qty,x.packSize||1,x.packPrice??"",x.price||"",x.added,
-  x.expires||"",x.lowAt??"",x.upc||"",x.notes||"",x.archived]
+  x.expires||"",x.lowAt??"",x.upc||"",x.notes||"",x.archived,x.lastCounted||""]
  .map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n"),"text/csv");
 $("importFile").onchange=e=>{const f=e.target.files[0];if(!f)return;
  f.text().then(t=>{try{const j=JSON.parse(t);

@@ -134,6 +134,43 @@ const assert=globalThis.__assert;
   assert.strictEqual(items[0].qty,17);
   assert.strictEqual(items[0].price,.55)});
 
+ // Count mode: spot-check rotation, checking off, finish summary
+ items=Array.from({length:15},(_,n)=>({name:"Item "+n,cat:n<3?"Drinks":"Pantry",
+  qty:n+1,price:1,added:"2026-12-01",archived:false,
+  lastCounted:n<5?"2026-12-01":undefined}));
+ items.push({name:"Gone",cat:"Pantry",qty:0,price:1,added:"2026-12-01",archived:true});
+ startCount("spot");
+ ok("spot-check picks 12 longest-uncounted active items",()=>{
+  assert.strictEqual(countSession.ids.length,12);
+  const names=countRows().todo.map(r=>r.x.name);
+  assert.ok(names.includes("Item 14")&&!names.includes("Item 4"));
+  assert.ok(!names.includes("Gone"))});
+ const first=countRows().todo[0].x;markChecked(first);save();
+ ok("checking off persists and stamps lastCounted",()=>{
+  assert.strictEqual(countRows().done.length,1);
+  assert.ok(first.lastCounted);
+  assert.strictEqual(JSON.parse(lsData[COUNT_KEY]).done.length,1);
+  assert.ok(els.countSummary.textContent.includes("1 of 12 checked"))});
+ const second=countRows().todo[0].x;second.qty=0;second.archived=true;
+ markChecked(second);save();
+ uncheck(first);render();
+ ok("undo returns an item to the to-do list",()=>{
+  assert.strictEqual(countRows().done.length,1);
+  assert.ok(countRows().todo.some(r=>r.x===first))});
+ markChecked(first);save();
+ const alertsBefore=alerts.length;finishCount();
+ ok("finish summarizes changes and clears the session",()=>{
+  assert.strictEqual(countSession,null);
+  assert.strictEqual(lsData[COUNT_KEY],undefined);
+  const msg=alerts[alertsBefore];
+  assert.ok(msg.includes("2 checked")&&msg.includes("1 changed"));
+  assert.ok(msg.includes(second.name)&&msg.includes("(archived)"))});
+ startCount("full");
+ ok("full count covers every active item in category order",()=>{
+  assert.strictEqual(countSession.ids.length,14);
+  assert.strictEqual(countRows().todo[0].x.cat,"Drinks")});
+ countSession=null;saveCount();render();
+
  // Share and copy backup
  await els.shareJson.onclick();
  ok("share backup produces a dated JSON file",()=>{
