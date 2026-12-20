@@ -9,6 +9,13 @@ tooling. 1.0.0 is reserved for the first stable public release. Early bug
 fixes (quantity stepper wrapping, decimal-quantity save) shipped before
 versioning began and are folded into 0.1.0.
 
+## 0.12.0 - 2026-12-19
+- Purchase history is visible: tapping an item shows every recorded
+  purchase (date, quantity, price each, line total) and total spent on
+  that item in the edit screen.
+- Scan prefill no longer overwrites fields you have already typed in
+  while a UPC lookup is still running.
+
 ## 0.11.0 - 2026-12-19
 - Firefox scanning: browsers without a native BarcodeDetector (Firefox,
   Safari, desktop Chrome on Windows) now lazy-load a self-hosted ZXing

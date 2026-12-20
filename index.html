@@ -195,6 +195,7 @@ nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 </div>
 <label>Serial number<input id="editSerial" placeholder="From the label or box"></label>
 </div>
+<div id="editHistory" class="meta" style="margin:10px 0"></div>
 <label>Notes<input id="editNotes" placeholder="Store, size, anything worth remembering"></label>
 <label style="display:flex;gap:8px;align-items:center;color:#eef;font-size:15px">
 <input id="editArchived" type="checkbox" style="width:auto"> Archived (used up)</label>
@@ -215,7 +216,7 @@ nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 </div></div>
 
 <script>
-const APP_VERSION="0.11.0";
+const APP_VERSION="0.12.0";
 const SEED=[{"name": "Example: Pasta 16oz", "cat": "Pantry", "use": "Dinner", "qty": 2, "price": 1.25, "added": "2026-01-01", "status": "In stock"}, {"name": "Example: Soda 12pk", "cat": "Drinks", "use": "Drinks", "qty": 12, "price": 0.5, "packSize": 12, "packPrice": 6, "added": "2026-01-01", "status": "In stock"}, {"name": "Example: Cookies", "cat": "Sweets", "use": "Dessert", "qty": 1, "price": 3.49, "added": "2026-01-01", "status": "In stock"}];
 const DEFAULT_CATS=["Meal ingredient","Lunch","Snacks","Sweets","Drinks","Pantry","Medicine","Household"];
 const $=id=>document.getElementById(id);
@@ -618,6 +619,12 @@ function openEdit(i){editTarget=items[i];const x=editTarget;refreshCatSelects();
  $("editAssetAdded").value=x.added||"";$("editCondition").value=x.condition||"Good";
  $("editSerial").value=x.serial||"";$("editWarranty").value=x.warrantyEnd||"";
  $("editVerified").value=x.lastVerified||"";
+ const hist=ensurePurchases(x);
+ $("editHistory").innerHTML=x.asset?"":("<b>Purchase history</b> · "+money(spentOf(x))+
+  " spent"+(hist.length?("<br>"+[...hist].reverse().map(p=>
+   esc(p.date)+" · "+p.qty+" × "+money(p.price)+" = "+money(p.qty*p.price)+
+   (p.cat&&p.cat!==x.cat?" ("+esc(p.cat)+")":"")).join("<br>"))
+   :"<br>No purchases recorded yet."));
  setEditMode(!!x.asset);
  $("editModal").style.display="flex"}
 $("editCancel").onclick=()=>$("editModal").style.display="none";
@@ -714,16 +721,23 @@ $("addBtn").onclick=async()=>{const name=$("newName").value.trim();if(!name)retu
    entry.price!=null?entry.price:existing.price,entry.added);
  }else items.unshift(entry);
  ["newName","newPackPrice","newPriceEach","newUse","newLoc","newSubcat","newNotes","newExpires","newLowAt","upc","newCatName"]
-  .forEach(id=>$(id).value="");
+  .forEach(id=>$(id).value="");addTouched.clear();
  $("newQty").value=1;$("newPackSize").value=1;$("newCatName").style.display="none";
  $("scanMsg").textContent="";save();showMsg("Added "+name)};
 
-function prefillFromItem(x){$("newName").value=x.name;$("newCat").value=x.cat;$("newSubcat").value=x.subcat||"";
- $("newLoc").value=x.location||"";$("newUse").value=x.use||"";
- $("newPackSize").value=x.packSize||1;
- $("newPackPrice").value=x.packPrice??(x.price!=null?Math.round(x.price*(x.packSize||1)*100)/100:"");
- $("newPriceEach").value=x.price??"";$("newLowAt").value=x.lowAt??"";
- $("newNotes").value=x.notes||""}
+const addTouched=new Set();
+["newName","newSubcat","newLoc","newUse","newQty","newPackSize",
+ "newPackPrice","newPriceEach","newLowAt","newNotes"].forEach(id=>
+ $(id).addEventListener("input",()=>addTouched.add(id)));
+function fillIfUntouched(id,value){
+ if(!addTouched.has(id))$(id).value=value}
+function prefillFromItem(x){fillIfUntouched("newName",x.name);$("newCat").value=x.cat;
+ fillIfUntouched("newSubcat",x.subcat||"");
+ fillIfUntouched("newLoc",x.location||"");fillIfUntouched("newUse",x.use||"");
+ fillIfUntouched("newPackSize",x.packSize||1);
+ fillIfUntouched("newPackPrice",x.packPrice??(x.price!=null?Math.round(x.price*(x.packSize||1)*100)/100:""));
+ fillIfUntouched("newPriceEach",x.price??"");fillIfUntouched("newLowAt",x.lowAt??"");
+ fillIfUntouched("newNotes",x.notes||"")}
 async function lookupPrice(code){ // Open Prices: crowdsourced, USD only, newest first.
  try{const r=await fetch("https://prices.openfoodfacts.org/api/v1/prices?product_code="+
    encodeURIComponent(code)+"&currency=USD&order_by=-date&size=5");
@@ -741,11 +755,11 @@ async function lookupUPC(code){setAddMode("consumable");$("upc").value=code;$("s
     ".json?fields=product_name,brands,quantity");
    const j=await r.json();const p=j.product;
    if(p&&(p.product_name||p.brands)){found=p;break}}catch(e){}}
- if(found){$("newName").value=[found.brands,found.product_name,found.quantity].filter(Boolean).join(" ");
+ if(found){fillIfUntouched("newName",[found.brands,found.product_name,found.quantity].filter(Boolean).join(" "));
   $("scanMsg").textContent="Found it. Pick a category, set quantity and price, tap Add."}
  else $("scanMsg").textContent="Not in the free database. Type the name once; the UPC, category, and price are saved with the item for next time.";
  const priced=await lookupPrice(code);
- if(priced&&!$("newPackPrice").value){$("newPackPrice").value=priced.price;
+ if(priced&&!$("newPackPrice").value&&!addTouched.has("newPackPrice")&&!addTouched.has("newPriceEach")){$("newPackPrice").value=priced.price;
   $("newPackPrice").dispatchEvent(new Event("input"));
   $("scanMsg").textContent+=" Suggested price "+money(priced.price)+" from Open Prices"+
    (priced.date?" ("+priced.date+")":"")+". Check it against your receipt."}
@@ -771,7 +785,7 @@ function getDetector(){
    {overrides:{wasmBinary:bytes.buffer}});
   return new window.BarcodeDetectionAPI.BarcodeDetector({formats})})();
  return detectorPromise}
-$("scan").onclick=async()=>{setAddMode("consumable");
+$("scan").onclick=async()=>{setAddMode("consumable");addTouched.clear();
  try{const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
   const v=$("cam");v.srcObject=stream;v.style.display="block";await v.play();
   if(!("BarcodeDetector" in window))

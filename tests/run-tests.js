@@ -363,6 +363,26 @@ const assert=globalThis.__assert;
   assert.strictEqual(items[0].purchases.length,2);
   assert.ok(Math.abs(spentOf(items[0])-13.2)<0.001)});
 
+ // Purchase history visible in edit screen; prefill respects typed fields
+ items=[{name:"Pepsi",cat:"Drinks",subcat:"Soda",qty:7,price:.7,packSize:1,packPrice:.7,
+  added:today(),archived:false,upc:"012000018770",
+  purchases:[{date:today(),qty:1,price:.5,cat:"Drinks",subcat:"Soda"},
+   {date:today(),qty:1,price:.5,cat:"Drinks",subcat:"Soda"},
+   {date:today(),qty:5,price:.7,cat:"Drinks",subcat:"Soda"}]}];
+ save();openEdit(0);
+ ok("edit screen shows purchase history and total spent",()=>{
+  assert.ok(els.editHistory.innerHTML.includes("Purchase history"));
+  assert.ok(els.editHistory.innerHTML.includes("$4.50 spent"));
+  assert.ok(els.editHistory.innerHTML.includes("5 × $0.70 = $3.50"))});
+ addTouched.clear();addTouched.add("newPackPrice");addTouched.add("newPriceEach");
+ els.newPackPrice.value="0.52";els.newPriceEach.value="0.52";
+ prefillFromItem(items[0]);
+ ok("prefill does not overwrite prices the user already typed",()=>{
+  assert.strictEqual(els.newPackPrice.value,"0.52");
+  assert.strictEqual(els.newPriceEach.value,"0.52");
+  assert.strictEqual(els.newName.value,"Pepsi")});
+ addTouched.clear();
+
  // Share and copy backup
  await els.shareJson.onclick();
  ok("share backup produces a dated JSON file",()=>{
