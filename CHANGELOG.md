@@ -9,6 +9,11 @@ tooling. 1.0.0 is reserved for the first stable public release. Early bug
 fixes (quantity stepper wrapping, decimal-quantity save) shipped before
 versioning began and are folded into 0.1.0.
 
+## 0.8.4 - 2026-12-19
+- Confirmation dialog moved after the edit modal in the DOM with a higher
+  stacking order, and the service worker is now network-first so updates
+  are not stuck behind a cached copy of the app.
+
 ## 0.8.3 - 2026-12-19
 - The message/confirmation dialog now stacks above the item edit modal
   instead of opening underneath it.

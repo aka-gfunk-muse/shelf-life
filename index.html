@@ -31,7 +31,7 @@ nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 .doneRow{opacity:.55}
 .stepper button{padding:9px 10px}
 .modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);align-items:center;justify-content:center;z-index:50;padding:12px;box-sizing:border-box}
-#msgModal{z-index:60}
+#msgModal{z-index:999}
 .modal>div{background:#18204a;border:1px solid #44519b;border-radius:16px;padding:20px;width:min(92vw,440px);max-height:92vh;overflow-y:auto;box-sizing:border-box}
 </style></head><body>
 <h1>🥫 Shelf Life</h1>
@@ -150,15 +150,6 @@ nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 <p class="meta" id="appVersion"></p>
 </div></section>
 
-<div id="msgModal" class="modal">
-<div>
-<h2 id="msgTitle" style="margin:0 0 8px">Shelf Life</h2>
-<p id="msgText" style="white-space:pre-line;line-height:1.45"></p>
-<div class="row" style="justify-content:flex-end;margin-top:16px">
-<button id="msgNo" class="alt" style="display:none">Cancel</button>
-<button id="msgYes">OK</button></div>
-</div></div>
-
 <div id="qtyModal" class="modal">
 <div>
 <h2 id="qtyTitle" style="margin:0 0 4px"></h2>
@@ -214,8 +205,17 @@ nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 </div>
 </div></div>
 
+<div id="msgModal" class="modal">
+<div>
+<h2 id="msgTitle" style="margin:0 0 8px">Shelf Life</h2>
+<p id="msgText" style="white-space:pre-line;line-height:1.45"></p>
+<div class="row" style="justify-content:flex-end;margin-top:16px">
+<button id="msgNo" class="alt" style="display:none">Cancel</button>
+<button id="msgYes">OK</button></div>
+</div></div>
+
 <script>
-const APP_VERSION="0.8.3";
+const APP_VERSION="0.8.4";
 const SEED=[{"name": "Example: Pasta 16oz", "cat": "Pantry", "use": "Dinner", "qty": 2, "price": 1.25, "added": "2026-01-01", "status": "In stock"}, {"name": "Example: Soda 12pk", "cat": "Drinks", "use": "Drinks", "qty": 12, "price": 0.5, "packSize": 12, "packPrice": 6, "added": "2026-01-01", "status": "In stock"}, {"name": "Example: Cookies", "cat": "Sweets", "use": "Dessert", "qty": 1, "price": 3.49, "added": "2026-01-01", "status": "In stock"}];
 const DEFAULT_CATS=["Meal ingredient","Lunch","Snacks","Sweets","Drinks","Pantry","Medicine","Household"];
 const $=id=>document.getElementById(id);
