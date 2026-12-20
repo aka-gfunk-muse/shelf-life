@@ -9,6 +9,10 @@ tooling. 1.0.0 is reserved for the first stable public release. Early bug
 fixes (quantity stepper wrapping, decimal-quantity save) shipped before
 versioning began and are folded into 0.1.0.
 
+## 0.8.3 - 2026-12-19
+- The message/confirmation dialog now stacks above the item edit modal
+  instead of opening underneath it.
+
 ## 0.8.2 - 2026-12-19
 - All confirmation prompts (delete, reset, replace import, count restart,
   finish, and cancel, duplicate UPC) now use the in-app Shelf Life dialog

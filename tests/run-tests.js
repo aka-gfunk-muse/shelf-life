@@ -18,6 +18,8 @@ assert.ok(!html.includes("Great Value"), "no real inventory in public seed");
 assert.ok(!script.includes("alert("), "no browser alerts; messages use the in-app dialog");
 assert.ok(!script.replaceAll("askConfirm(","").includes("confirm("),
   "no browser confirms; questions use the in-app dialog");
+assert.ok(html.includes("#msgModal{z-index:60}"),
+  "message dialog stacks above the edit modal");
 assert.ok(html.includes("Things you own that do not get used up. Verify each one once a year."),
   "assets description is short and generic");
 new vm.Script(script); // syntax check

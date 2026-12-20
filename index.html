@@ -31,6 +31,7 @@ nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 .doneRow{opacity:.55}
 .stepper button{padding:9px 10px}
 .modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);align-items:center;justify-content:center;z-index:50;padding:12px;box-sizing:border-box}
+#msgModal{z-index:60}
 .modal>div{background:#18204a;border:1px solid #44519b;border-radius:16px;padding:20px;width:min(92vw,440px);max-height:92vh;overflow-y:auto;box-sizing:border-box}
 </style></head><body>
 <h1>🥫 Shelf Life</h1>
@@ -214,7 +215,7 @@ nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 </div></div>
 
 <script>
-const APP_VERSION="0.8.2";
+const APP_VERSION="0.8.3";
 const SEED=[{"name": "Example: Pasta 16oz", "cat": "Pantry", "use": "Dinner", "qty": 2, "price": 1.25, "added": "2026-01-01", "status": "In stock"}, {"name": "Example: Soda 12pk", "cat": "Drinks", "use": "Drinks", "qty": 12, "price": 0.5, "packSize": 12, "packPrice": 6, "added": "2026-01-01", "status": "In stock"}, {"name": "Example: Cookies", "cat": "Sweets", "use": "Dessert", "qty": 1, "price": 3.49, "added": "2026-01-01", "status": "In stock"}];
 const DEFAULT_CATS=["Meal ingredient","Lunch","Snacks","Sweets","Drinks","Pantry","Medicine","Household"];
 const $=id=>document.getElementById(id);
