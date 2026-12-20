@@ -9,6 +9,15 @@ tooling. 1.0.0 is reserved for the first stable public release. Early bug
 fixes (quantity stepper wrapping, decimal-quantity save) shipped before
 versioning began and are folded into 0.1.0.
 
+## 0.12.1 - 2026-12-20
+- Count fixes found during the first real count: the quantity stepper no
+  longer checks an item off after one tap, and the check-off button is
+  renamed from Same to Complete, since it confirms a final count rather
+  than an unchanged quantity. Expanding or collapsing the Complete
+  section now goes through the full render, so Undo, steppers, and item
+  taps in Complete (and the rest of the count list) keep working instead
+  of going dead.
+
 ## 0.12.0 - 2026-12-19
 - Purchase history is visible: tapping an item shows every recorded
   purchase (date, quantity, price each, line total) and total spent on

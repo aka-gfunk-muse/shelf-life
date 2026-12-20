@@ -24,6 +24,13 @@ assert.ok(fs.existsSync(path.join(vendorDir, "LICENSE-zxing-wasm")), "zxing lice
 assert.ok(html.includes("vendor/barcode-detector-ponyfill.js"), "fallback loads vendored ponyfill");
 assert.ok(html.includes("vendor/zxing-reader-wasm.js"), "fallback loads vendored wasm");
 assert.ok(!html.includes("cdn.jsdelivr"), "no CDN decoder");
+assert.ok(html.includes("✓ Complete"), "count check-off button says Complete");
+assert.ok(!html.includes("✓ Same"), "count check-off button no longer says Same");
+assert.ok(html.includes('countDoneOpen=!countDoneOpen;render()'),
+  "expanding Complete rebinds count handlers via full render");
+const stepperHandler = script.match(/querySelectorAll\("\[data-d\]"\)[\s\S]*?save\(\)\}\);/)[0];
+assert.ok(!stepperHandler.includes("markChecked"),
+  "quantity stepper does not check count items off");
 assert.ok(!html.includes("Great Value"), "no real inventory in public seed");
 assert.ok(!script.includes("alert("), "no browser alerts; messages use the in-app dialog");
 assert.ok(!script.replaceAll("askConfirm(","").includes("confirm("),

@@ -66,7 +66,7 @@ nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 
 <section id="tab-count" style="display:none"><div class="card">
 <h2>Count</h2>
-<p class="meta" id="countIntro">Walk the shelves with this list. Tap Same when the quantity is right, or fix the quantity with the stepper or by tapping the number; either way the item checks itself off and moves to Complete. Progress is saved on this device, so you can close the app mid-count and pick it back up. A spot-check picks the 12 items that have gone longest without being counted.</p>
+<p class="meta" id="countIntro">Walk the shelves with this list. Fix the quantity with the stepper or by tapping the number, then tap Complete when the count is final; the item moves to the Complete section. Tapping the number and saving completes it right away. Progress is saved on this device, so you can close the app mid-count and pick it back up. A spot-check picks the 12 items that have gone longest without being counted.</p>
 <div class="row"><button id="startFull">Start full count</button>
 <button id="startSpot" class="alt">Spot-check 12</button></div>
 <p class="meta" id="countSummary"></p>
@@ -216,7 +216,7 @@ nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 </div></div>
 
 <script>
-const APP_VERSION="0.12.0";
+const APP_VERSION="0.12.1";
 const SEED=[{"name": "Example: Pasta 16oz", "cat": "Pantry", "use": "Dinner", "qty": 2, "price": 1.25, "added": "2026-01-01", "status": "In stock"}, {"name": "Example: Soda 12pk", "cat": "Drinks", "use": "Drinks", "qty": 12, "price": 0.5, "packSize": 12, "packPrice": 6, "added": "2026-01-01", "status": "In stock"}, {"name": "Example: Cookies", "cat": "Sweets", "use": "Dessert", "qty": 1, "price": 3.49, "added": "2026-01-01", "status": "In stock"}];
 const DEFAULT_CATS=["Meal ingredient","Lunch","Snacks","Sweets","Drinks","Pantry","Medicine","Household"];
 const $=id=>document.getElementById(id);
@@ -328,7 +328,7 @@ function itemRow(x,i,opts){opts=opts||{};
  <div class="itemName">${esc(x.name)}${badges(x)}</div>
  <div class="meta">${meta}</div></div>
  <div class="stepper">
- ${opts.count&&!opts.done?`<button data-check="${i}">✓ Same</button>`:""}
+ ${opts.count&&!opts.done?`<button data-check="${i}">✓ Complete</button>`:""}
  ${opts.done?`<button class="alt" data-uncheck="${i}">Undo</button>`:""}
  <button class="alt" data-d="-1" data-i="${i}">−</button>
  <button class="alt qty" data-qty="${i}">${x.qty}</button>
@@ -428,7 +428,9 @@ $("cancelCount").onclick=async()=>{if(!countSession)return;
   "Quantities you already fixed stay fixed; only the checklist goes away.",
   "Cancel count","Keep counting",true))return;
  countSession=null;countDoneOpen=false;saveCount();render()};
-$("toggleCountDone").onclick=()=>{countDoneOpen=!countDoneOpen;renderCount()};
+// Full render, not renderCount alone: recreating count rows without
+// rebinding handlers leaves every count button dead.
+$("toggleCountDone").onclick=()=>{countDoneOpen=!countDoneOpen;render()};
 function assetDue(x){return !x.lastVerified||days(x.lastVerified)>=365}
 function assetRow(x,i){const d=document.createElement("div");d.className="item";
  const meta=[x.cat,x.location,x.condition,
@@ -529,8 +531,11 @@ function render(){refreshCatSelects();
  document.querySelectorAll("[data-uncheck]").forEach(b=>b.onclick=()=>{
   uncheck(items[+b.dataset.uncheck]);render()});
  document.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{const x=items[+b.dataset.i];
+  // Steppers only adjust quantity. Completing a count item is the
+  // Complete button (or saving the quantity dialog), so multi-tap
+  // adjustments do not check the item off after the first tap.
   x.qty=Math.round(Math.max(0,x.qty+ +b.dataset.d)*10)/10;if(x.qty===0)x.archived=true;
-  markChecked(x);save()});
+  save()});
  document.querySelectorAll("[data-qty]").forEach(b=>b.onclick=()=>{qtyTarget=items[+b.dataset.qty];
   $("qtyTitle").textContent=qtyTarget.name;$("qtyInput").value=qtyTarget.qty;
   $("qtyModal").style.display="flex";setTimeout(()=>{$("qtyInput").focus();$("qtyInput").select()},50)});
