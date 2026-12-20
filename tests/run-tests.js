@@ -46,7 +46,7 @@ new vm.Script(script); // syntax check
 const stub = `
 class El{constructor(id){this.id=id||"";this.value="";this.style={};this.children=[];this.dataset={};this.className="";this.textContent="";this.checked=false;this.files=[]}
  set innerHTML(v){this._html=v;if(v==="")this.children=[]} get innerHTML(){return this._html||""}
- appendChild(c){this.children.push(c);return c} addEventListener(){}
+ appendChild(c){this.children.push(c);return c} addEventListener(){} querySelectorAll(){return []}
  dispatchEvent(){if(this.oninput)this.oninput();return true}
  focus(){} select(){} click(){if(this.onclick)this.onclick()} remove(){}}
 const els={};${JSON.stringify(ids)}.forEach(id=>els[id]=new El(id));
@@ -389,6 +389,40 @@ const assert=globalThis.__assert;
   assert.strictEqual(els.newPriceEach.value,"0.52");
   assert.strictEqual(els.newName.value,"Pepsi")});
  addTouched.clear();
+
+ // Count scanning and manual add routing
+ items=[{name:"Eggs",cat:"Meal ingredient",subcat:"Dairy & eggs",qty:12,price:.3,
+   added:today(),archived:false,upc:"012345678905"},
+  {name:"Oats (pantry container)",cat:"Pantry",qty:.5,price:4,
+   added:today(),archived:false,upc:""}];
+ save();await startCount("full");
+ await countLookup("012345678905");
+ ok("count scan of known item opens quantity dialog",()=>{
+  assert.strictEqual(qtyTarget.name,"Eggs");
+  assert.strictEqual(els.qtyModal.style.display,"flex")});
+ els.qtyInput.value="18";els.qtySave.onclick();
+ ok("saving scanned quantity sets absolute amount and completes it",()=>{
+  assert.strictEqual(items[0].qty,18);
+  assert.ok(countRows().done.some(r=>r.x.name==="Eggs"))});
+ els.countSearch.value="oats";els.countSearch.oninput();
+ ok("manual search finds container items without UPCs",()=>{
+  assert.ok(els.countFindResults.innerHTML.includes("Oats (pantry container)"));
+  assert.ok(els.countFindResults.innerHTML.includes("as a new item"))});
+ await countLookup("999999999999");
+ ok("unknown barcode detours to Add and flags pending count add",()=>{
+  assert.strictEqual(pendingCountAdd,true);
+  assert.strictEqual(els["tab-add"].style.display,"block")});
+ els.newName.value="Flour (pantry container)";els.newCat.value="Pantry";
+ els.newQty.value="0.7";els.newPackSize.value="1";
+ els.newPackPrice.value="5";els.newPriceEach.value="5";els.upc.value="999999999999";
+ await els.addBtn.onclick();
+ ok("new item added mid-count joins session complete and returns to Count",()=>{
+  const flour=items.find(x=>x.name.startsWith("Flour"));
+  assert.ok(flour);assert.strictEqual(flour.qty,.7);
+  assert.ok(countRows().done.some(r=>r.x===flour));
+  assert.strictEqual(pendingCountAdd,false);
+  assert.strictEqual(els["tab-count"].style.display,"block")});
+ countSession=null;saveCount();render();
 
  // Share and copy backup
  await els.shareJson.onclick();

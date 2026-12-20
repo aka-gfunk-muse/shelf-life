@@ -69,6 +69,10 @@ nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 <p class="meta" id="countIntro">Walk the shelves with this list. Fix the quantity with the stepper or by tapping the number, then tap Complete when the count is final; the item moves to the Complete section. Tapping the number and saving completes it right away. Progress is saved on this device, so you can close the app mid-count and pick it back up. A spot-check picks the 12 items that have gone longest without being counted.</p>
 <div class="row"><button id="startFull">Start full count</button>
 <button id="startSpot" class="alt">Spot-check 12</button></div>
+<div class="row" style="margin-top:10px"><button id="countScan" class="alt">Scan item</button>
+<input id="countSearch" placeholder="Search or add manually (oats, flour...)" style="flex:1"></div>
+<video id="countCam" playsinline></video><p class="meta" id="countScanMsg"></p>
+<div id="countFindResults"></div>
 <p class="meta" id="countSummary"></p>
 <div class="bar" id="countBarWrap" style="display:none"><div id="countBar" style="width:0%"></div></div>
 <div id="countList"></div>
@@ -216,7 +220,7 @@ nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 </div></div>
 
 <script>
-const APP_VERSION="0.12.1";
+const APP_VERSION="0.13.0";
 const SEED=[{"name": "Example: Pasta 16oz", "cat": "Pantry", "use": "Dinner", "qty": 2, "price": 1.25, "added": "2026-01-01", "status": "In stock"}, {"name": "Example: Soda 12pk", "cat": "Drinks", "use": "Drinks", "qty": 12, "price": 0.5, "packSize": 12, "packPrice": 6, "added": "2026-01-01", "status": "In stock"}, {"name": "Example: Cookies", "cat": "Sweets", "use": "Dessert", "qty": 1, "price": 3.49, "added": "2026-01-01", "status": "In stock"}];
 const DEFAULT_CATS=["Meal ingredient","Lunch","Snacks","Sweets","Drinks","Pantry","Medicine","Household"];
 const $=id=>document.getElementById(id);
@@ -300,9 +304,12 @@ const days=d=>d?Math.max(0,Math.round((Date.now()-new Date(d+"T12:00"))/864e5)):
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const num=v=>{const n=parseFloat(v);return isNaN(n)?null:n};
 
-document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{
- ["inv","count","stats","assets","add","data"].forEach(t=>$("tab-"+t).style.display=t===b.dataset.tab?"block":"none");
- document.querySelectorAll("[data-tab]").forEach(x=>x.className=x===b?"":"alt");render()});
+function showTab(name){
+ ["inv","count","stats","assets","add","data"].forEach(t=>
+  $("tab-"+t).style.display=t===name?"block":"none");
+ document.querySelectorAll("[data-tab]").forEach(x=>
+  x.className=x.dataset.tab===name?"":"alt");render()}
+document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 
 function badges(x){if(x.archived)return "";let out="";
  if(x.lowAt!=null&&x.qty<=x.lowAt)out+=`<span class="badge">low stock</span>`;
@@ -431,6 +438,72 @@ $("cancelCount").onclick=async()=>{if(!countSession)return;
 // Full render, not renderCount alone: recreating count rows without
 // rebinding handlers leaves every count button dead.
 $("toggleCountDone").onclick=()=>{countDoneOpen=!countDoneOpen;render()};
+// Adding during a count: scan or search for the item in hand, confirm its
+// absolute quantity, and it joins the session as complete. Unknown items
+// detour through the Add form and come back here when saved.
+let pendingCountAdd=false;
+function joinCount(x,complete){
+ if(!countSession)return;
+ ensureIds();
+ if(!countSession.ids.includes(x.id)){
+  countSession.ids.push(x.id);
+  if(countSession.book[x.id]==null)countSession.book[x.id]=x.qty}
+ if(complete)markChecked(x);saveCount()}
+function openQtyDialog(x){qtyTarget=x;
+ $("qtyTitle").textContent=x.name;$("qtyInput").value=x.qty;
+ $("qtyModal").style.display="flex";
+ setTimeout(()=>{$("qtyInput").focus();$("qtyInput").select()},50)}
+async function countFoundItem(x){
+ if(x.archived){
+  if(!await askConfirm("Archived item found",
+   "\""+x.name+"\" is archived. Restore it and count it?",
+   "Restore and count","Leave archived"))return;
+  x.archived=false;x.added=today();x.lastCounted=""}
+ joinCount(x,false);save();openQtyDialog(x)}
+async function countLookup(code){
+ const known=items.find(x=>!x.asset&&x.upc&&x.upc===code);
+ if(known){$("countScanMsg").textContent="Found "+known.name+
+   ". Confirm how many you actually have.";return countFoundItem(known)}
+ pendingCountAdd=true;showTab("add");lookupUPC(code);
+ $("scanMsg").textContent="Not in your inventory yet. Add it and it will "+
+  "join the current count as complete."}
+$("countScan").onclick=async()=>{
+ try{const stream=await navigator.mediaDevices.getUserMedia(
+   {video:{facingMode:"environment"}});
+  const v=$("countCam");v.srcObject=stream;v.style.display="block";await v.play();
+  if(!("BarcodeDetector" in window))
+   $("countScanMsg").textContent="Loading barcode decoder…";
+  const det=await getDetector();
+  $("countScanMsg").textContent="Point the camera at a barcode…";
+  const tick=async()=>{try{const codes=await det.detect(v);
+    if(codes.length){let code=codes[0].rawValue;
+     if(/^0\d{12}$/.test(code))code=code.slice(1);
+     stream.getTracks().forEach(t=>t.stop());v.style.display="none";
+     countLookup(code);return}}catch(e){}
+   if(v.srcObject)requestAnimationFrame(tick)};tick()}
+ catch(e){$("countScanMsg").textContent=
+  "Camera permission denied or unavailable. Search by name instead."}};
+$("countSearch").oninput=()=>{
+ const q=$("countSearch").value.trim().toLowerCase();
+ const box=$("countFindResults");
+ if(!q){box.innerHTML="";return}
+ const matches=items.map((x,i)=>({x,i})).filter(({x})=>!x.asset&&
+  x.name.toLowerCase().includes(q)).slice(0,8);
+ box.innerHTML=matches.map(({x,i})=>
+  `<div class="row"><button class="alt" data-count-find="${i}" style="flex:1;text-align:left">`+
+  `${esc(x.name)} · ${x.qty} on hand${x.archived?" · archived":""}</button></div>`).join("")+
+  `<div class="row"><button data-count-new="1" style="flex:1;text-align:left">`+
+  `Add "${esc($("countSearch").value.trim())}" as a new item</button></div>`;
+ box.querySelectorAll("[data-count-find]").forEach(b=>b.onclick=()=>{
+  $("countSearch").value="";box.innerHTML="";
+  countFoundItem(items[+b.dataset.countFind])});
+ box.querySelectorAll("[data-count-new]").forEach(b=>b.onclick=()=>{
+  const name=$("countSearch").value.trim();
+  $("countSearch").value="";box.innerHTML="";
+  pendingCountAdd=true;showTab("add");setAddMode("consumable");
+  $("newName").value=name;$("newQty").value=1;
+  $("scanMsg").textContent="New item for the count. Containers count in "+
+   "tenths: 0.5 is half full. Add it and it joins the count as complete."})};
 function assetDue(x){return !x.lastVerified||days(x.lastVerified)>=365}
 function assetRow(x,i){const d=document.createElement("div");d.className="item";
  const meta=[x.cat,x.location,x.condition,
@@ -536,9 +609,8 @@ function render(){refreshCatSelects();
   // adjustments do not check the item off after the first tap.
   x.qty=Math.round(Math.max(0,x.qty+ +b.dataset.d)*10)/10;if(x.qty===0)x.archived=true;
   save()});
- document.querySelectorAll("[data-qty]").forEach(b=>b.onclick=()=>{qtyTarget=items[+b.dataset.qty];
-  $("qtyTitle").textContent=qtyTarget.name;$("qtyInput").value=qtyTarget.qty;
-  $("qtyModal").style.display="flex";setTimeout(()=>{$("qtyInput").focus();$("qtyInput").select()},50)});
+ document.querySelectorAll("[data-qty]").forEach(b=>b.onclick=()=>
+  openQtyDialog(items[+b.dataset.qty]));
  document.querySelectorAll("[data-verify]").forEach(b=>b.onclick=()=>{
   items[+b.dataset.verify].lastVerified=today();save()});
  document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>openEdit(+b.dataset.edit));
@@ -724,11 +796,19 @@ $("addBtn").onclick=async()=>{const name=$("newName").value.trim();if(!name)retu
    upc:entry.upc||existing.upc||"",purchases:ensurePurchases(existing)});
   recordPurchase(existing,entry.qty,
    entry.price!=null?entry.price:existing.price,entry.added);
- }else items.unshift(entry);
+  var addedItem=existing;
+ }else{items.unshift(entry);var addedItem=entry}
  ["newName","newPackPrice","newPriceEach","newUse","newLoc","newSubcat","newNotes","newExpires","newLowAt","upc","newCatName"]
   .forEach(id=>$(id).value="");addTouched.clear();
  $("newQty").value=1;$("newPackSize").value=1;$("newCatName").style.display="none";
- $("scanMsg").textContent="";save();showMsg("Added "+name)};
+ $("scanMsg").textContent="";save();
+ if(pendingCountAdd&&countSession){pendingCountAdd=false;
+  if(countSession.book[addedItem.id]==null&&
+     !countSession.ids.includes(addedItem.id))
+   countSession.book[addedItem.id]=0;
+  joinCount(addedItem,true);save();showTab("count");
+  showMsg("Added "+name+" and completed it in the count.")}
+ else showMsg("Added "+name)};
 
 const addTouched=new Set();
 ["newName","newSubcat","newLoc","newUse","newQty","newPackSize",
