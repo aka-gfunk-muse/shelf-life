@@ -14,6 +14,16 @@ const ids = [...new Set([...html.matchAll(/id="([^"]+)"/g)].map(m => m[1]))];
 const used = [...new Set([...script.matchAll(/\$\("([^"]+)"\)/g)].map(m => m[1]))];
 assert.deepStrictEqual(used.filter(u => !ids.includes(u)), [], "missing element ids");
 assert.ok(html.includes("Example: Pasta"), "example seed present");
+const vendorDir = path.join(__dirname, "..", "vendor");
+assert.ok(fs.statSync(path.join(vendorDir, "barcode-detector-ponyfill.js")).size > 10000,
+  "vendored barcode-detector ponyfill present");
+assert.ok(fs.statSync(path.join(vendorDir, "zxing-reader-wasm.js")).size > 500000,
+  "vendored zxing reader wasm present");
+assert.ok(fs.existsSync(path.join(vendorDir, "LICENSE-barcode-detector")), "ponyfill license");
+assert.ok(fs.existsSync(path.join(vendorDir, "LICENSE-zxing-wasm")), "zxing license");
+assert.ok(html.includes("vendor/barcode-detector-ponyfill.js"), "fallback loads vendored ponyfill");
+assert.ok(html.includes("vendor/zxing-reader-wasm.js"), "fallback loads vendored wasm");
+assert.ok(!html.includes("cdn.jsdelivr"), "no CDN decoder");
 assert.ok(!html.includes("Great Value"), "no real inventory in public seed");
 assert.ok(!script.includes("alert("), "no browser alerts; messages use the in-app dialog");
 assert.ok(!script.replaceAll("askConfirm(","").includes("confirm("),

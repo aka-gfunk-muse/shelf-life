@@ -215,7 +215,7 @@ nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 </div></div>
 
 <script>
-const APP_VERSION="0.10.0";
+const APP_VERSION="0.11.0";
 const SEED=[{"name": "Example: Pasta 16oz", "cat": "Pantry", "use": "Dinner", "qty": 2, "price": 1.25, "added": "2026-01-01", "status": "In stock"}, {"name": "Example: Soda 12pk", "cat": "Drinks", "use": "Drinks", "qty": 12, "price": 0.5, "packSize": 12, "packPrice": 6, "added": "2026-01-01", "status": "In stock"}, {"name": "Example: Cookies", "cat": "Sweets", "use": "Dessert", "qty": 1, "price": 3.49, "added": "2026-01-01", "status": "In stock"}];
 const DEFAULT_CATS=["Meal ingredient","Lunch","Snacks","Sweets","Drinks","Pantry","Medicine","Household"];
 const $=id=>document.getElementById(id);
@@ -751,14 +751,37 @@ async function lookupUPC(code){setAddMode("consumable");$("upc").value=code;$("s
    (priced.date?" ("+priced.date+")":"")+". Check it against your receipt."}
  else if(!priced)$("scanMsg").textContent+=" No price in the database, so enter what you paid once and it will be remembered for this UPC."}
 $("lookup").onclick=()=>{const c=$("upc").value.trim();if(c)lookupUPC(c)};
+// Firefox and Safari have no native BarcodeDetector, so fall back to a
+// self-hosted ZXing WebAssembly decoder (vendor/, MIT) with the same API.
+// It loads lazily on first Scan and is cached by the service worker.
+let detectorPromise=null;
+function getDetector(){
+ const formats=["upc_a","upc_e","ean_13","ean_8"];
+ if("BarcodeDetector" in window)
+  return Promise.resolve(new BarcodeDetector({formats}));
+ if(!detectorPromise)detectorPromise=(async()=>{
+  const load=src=>new Promise((res,rej)=>{const sc=document.createElement("script");
+   sc.src=src;sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)});
+  await load("vendor/barcode-detector-ponyfill.js");
+  await load("vendor/zxing-reader-wasm.js");
+  const bin=atob(window.ZXING_READER_WASM_B64);
+  const bytes=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  window.BarcodeDetectionAPI.prepareZXingModule(
+   {overrides:{wasmBinary:bytes.buffer}});
+  return new window.BarcodeDetectionAPI.BarcodeDetector({formats})})();
+ return detectorPromise}
 $("scan").onclick=async()=>{setAddMode("consumable");
- if(!("BarcodeDetector" in window)){$("scanMsg").textContent="Camera scanning is not supported in this browser. Type the UPC digits instead.";return}
  try{const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
   const v=$("cam");v.srcObject=stream;v.style.display="block";await v.play();
-  const det=new BarcodeDetector({formats:["upc_a","upc_e","ean_13","ean_8"]});
+  if(!("BarcodeDetector" in window))
+   $("scanMsg").textContent="Loading barcode decoder…";
+  const det=await getDetector();
   $("scanMsg").textContent="Point the camera at a barcode…";
   const tick=async()=>{try{const codes=await det.detect(v);
-    if(codes.length){const code=codes[0].rawValue;$("upc").value=code;
+    if(codes.length){let code=codes[0].rawValue;
+     if(/^0\d{12}$/.test(code))code=code.slice(1);
+     $("upc").value=code;
      stream.getTracks().forEach(t=>t.stop());v.style.display="none";lookupUPC(code);return}}catch(e){}
    if(v.srcObject)requestAnimationFrame(tick)};tick()}
  catch(e){$("scanMsg").textContent="Camera permission denied or unavailable. Type the UPC digits instead."}};

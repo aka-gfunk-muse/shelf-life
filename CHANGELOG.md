@@ -9,6 +9,14 @@ tooling. 1.0.0 is reserved for the first stable public release. Early bug
 fixes (quantity stepper wrapping, decimal-quantity save) shipped before
 versioning began and are folded into 0.1.0.
 
+## 0.11.0 - 2026-12-19
+- Firefox scanning: browsers without a native BarcodeDetector (Firefox,
+  Safari, desktop Chrome on Windows) now lazy-load a self-hosted ZXing
+  WebAssembly decoder from vendor/ (barcode-detector 3.2.6 ponyfill +
+  zxing-wasm 3.1.9 reader, MIT licenses included) with the same API.
+  Chrome keeps its native detector. EAN-13 reads with a leading zero are
+  normalized back to 12-digit UPC-A so UPC memory still matches.
+
 ## 0.10.0 - 2026-12-19
 - Purchase ledger: every add, restock, and restore records a purchase
   (date, quantity, price each, category, subcategory), and category

@@ -21,6 +21,9 @@ Your data lives in your browser's local storage on your device.
 Open `index.html` in a browser, or serve the folder with any static host.
 On Android Chrome, use "Install app" / "Add to Home screen" for the full-screen version.
 Camera scanning needs a secure context (https or localhost) and camera permission.
+Chrome uses its native BarcodeDetector; Firefox, Safari, and other browsers
+without one lazy-load a self-hosted ZXing WebAssembly decoder from `vendor/`
+(barcode-detector ponyfill + zxing-wasm reader, MIT, licenses in that folder).
 
 ## Notes
 Local storage is per-browser and can be cleared by the browser, so export a JSON
@@ -30,7 +33,7 @@ backup from the Backup tab now and then.
 
 ![Tests](https://github.com/aka-gfunk-muse/shelf-life/actions/workflows/test.yml/badge.svg)
 
-One HTML file, no build step, no dependencies. Run the test suite with:
+One HTML file plus a vendored barcode decoder, no build step. Run the test suite with:
 
 ```sh
 node tests/run-tests.js
