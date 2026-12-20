@@ -9,6 +9,12 @@ tooling. 1.0.0 is reserved for the first stable public release. Early bug
 fixes (quantity stepper wrapping, decimal-quantity save) shipped before
 versioning began and are folded into 0.1.0.
 
+## 0.9.0 - 2026-12-19
+- Restocking an archived item: adding an item whose name matches an
+  archived item (even without a UPC) now offers Restore item, which
+  un-archives it with the new quantity, updated details, and today's
+  date added, or Separate batch to keep both records.
+
 ## 0.8.4 - 2026-12-19
 - Confirmation dialog moved after the edit modal in the DOM with a higher
   stacking order, and the service worker is now network-first so updates

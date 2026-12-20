@@ -90,6 +90,25 @@ const assert=globalThis.__assert;
   assert.strictEqual(items.length,before);
   assert.strictEqual(items.find(x=>x.upc==="123456").qty,3)});
 
+ // Restocking an archived item by name restores it with a fresh date
+ items.unshift({name:"Old Soup",cat:"Pantry",qty:0,price:1,added:"2026-01-01",archived:true,upc:""});
+ els.upc.value="";els.newName.value="old soup";els.newCat.value="Pantry";
+ els.newQty.value="3";els.newPackSize.value="1";
+ els.newPackPrice.value="1.50";els.newPriceEach.value="1.50";
+ const restoreP=els.addBtn.onclick();
+ ok("archived same-name item offers restore",()=>{
+  assert.strictEqual(els.msgTitle.textContent,"Archived item found");
+  assert.strictEqual(els.msgYes.textContent,"Restore item");
+  assert.strictEqual(els.msgNo.textContent,"Separate batch")});
+ els.msgYes.onclick();await restoreP;
+ ok("restored item is active with quantity and fresh date",()=>{
+  const soups=items.filter(x=>x.name.toLowerCase()==="old soup");
+  assert.strictEqual(soups.length,1);
+  assert.strictEqual(soups[0].archived,false);
+  assert.strictEqual(soups[0].qty,3);
+  assert.strictEqual(soups[0].added,today())});
+ items=items.filter(x=>x.name.toLowerCase()!=="old soup");
+
  // Grouping, subcategories, sorting, collapsing, search
  items=[
   {name:"Pepsi Zero",cat:"Drinks",subcat:"Soda",qty:24,price:.52,packSize:24,added:"2026-12-18",archived:false},
